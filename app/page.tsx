@@ -48,11 +48,12 @@ const TREASURY_ID = '00000000-0000-0000-0000-000000000000'
 const REDEEM_CODES: Record<string, number> = {
   WELCOME: 1,
   RSEED2026: 5,
-  'RITATASEED1000!': 1000, // 特別コード（ritataseed1000!）：1人1回まで1000 RSEED
+  // 一時停止中（noteキャンペーン開始時に再開）。戻すには下の1行を有効化する。
+  // 'RITATASEED1000!': 1000, // 特別コード（ritataseed1000!）：1人1回まで1000 RSEED
 }
 // 全ユーザー合計での引換回数の上限（先着順）。ここに無いコードは人数無制限。
 const REDEEM_LIMITS: Record<string, number> = {
-  'RITATASEED1000!': 100, // 先着100名まで
+  // 'RITATASEED1000!': 100, // 先着100名まで（ritataseed1000! と一緒に再開する）
 }
 const DISTRIBUTE_THRESHOLD = 10
 
