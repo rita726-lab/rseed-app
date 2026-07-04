@@ -95,7 +95,7 @@ const NFT_LIST = [
 const STR = {
   ja: {
     loading: '読み込み中...', mailSent: 'メールを送りました！', mailSentDesc: '届いたメールのリンクをタップするとログインできるよ🌱', tryAnother: '別のメールで試す',
-    enterEmail: 'メールアドレスを入力するとログインリンクが届くよ', emailPh: 'メールアドレス', sendLink: '🌱 ログインリンクを送る',
+    enterEmail: 'メールアドレスを入力するとログインリンクが届くよ', emailPh: 'メールアドレス', sendLink: '🌱 ログインリンクを送る', homepageLink: '🌱 ホームページはこちら →',
     emailInvalid: 'メールアドレスが正しくありません', sendFailed: '送信に失敗しました：',
     guideTitle: 'はじめてガイド 🌱', readNote: '📖 noteで詳しく読む', start: '🌱 はじめる',
     requires: '必要称号：', unlocked: '✅ 解放済み', locked: '🔒 未解放', sendToUnlock: '💚 ありがとうを送って称号を上げる',
@@ -136,7 +136,7 @@ const STR = {
   },
   en: {
     loading: 'Loading...', mailSent: 'Email sent!', mailSentDesc: 'Tap the link in the email to log in 🌱', tryAnother: 'Try another email',
-    enterEmail: "Enter your email and we'll send a login link", emailPh: 'Email address', sendLink: '🌱 Send login link',
+    enterEmail: "Enter your email and we'll send a login link", emailPh: 'Email address', sendLink: '🌱 Send login link', homepageLink: '🌱 About this project →',
     emailInvalid: 'Invalid email address', sendFailed: 'Failed to send: ',
     guideTitle: 'Getting started 🌱', readNote: '📖 Read more on note', start: '🌱 Get started',
     requires: 'Requires: ', unlocked: '✅ Unlocked', locked: '🔒 Locked', sendToUnlock: '💚 Send arigatou to rank up',
@@ -751,6 +751,7 @@ export default function Home() {
               {t.sendLink}
             </button>
             {loginError && <p style={{ color: '#e24b4a', fontSize: 12, textAlign: 'center' }}>{loginError}</p>}
+            <a href="/about" style={{ textAlign: 'center', color: '#8ab88a', fontSize: 12, textDecoration: 'none', marginTop: 2 }}>{t.homepageLink}</a>
           </>
         )}
       </div>
