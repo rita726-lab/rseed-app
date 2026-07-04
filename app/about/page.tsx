@@ -74,16 +74,17 @@ export default function CompanyHome() {
       {/* もうひとつの取り組み：ローカルAI */}
       <div style={{ ...section, background: DEEP, color: '#fff' }}>
         <div style={container}>
-          <h2 style={{ ...h2, color: MOSS }}>もうひとつの取り組み：ローカルAI</h2>
+          <h2 style={{ ...h2, color: MOSS }}>もうひとつの取り組み：ローカルAIによるデータ分析</h2>
           <p style={{ ...lead, color: '#cfe0c0' }}>
-            RSEEDと並行して、自社サーバー上で動作する<strong style={{ color: '#fff' }}>ローカルAI（オンプレミス型AI）</strong>の構築・運用に取り組んでいます。
-            クラウドに依存しないAI環境を強みに、AIを活用したWebサイト制作をはじめ、さまざまなソリューションの開発・研究を進めています。
+            RSEEDと並行して、自社サーバー上で動作する<strong style={{ color: '#fff' }}>ローカルAI（オンプレミス型AI）</strong>を活用し、
+            企業からお預かりしたデータの分析を行っています。データをクラウドに送らず、<strong style={{ color: '#fff' }}>自社環境の中だけで安全に分析できる</strong>ことが強みです。
+            分析用データの受け取りから、専用Webサイトの制作までを一貫してお手伝いしています。
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, marginTop: 24 }}>
             {[
-              { e: '🖥️', t: 'ローカルAIサーバー', d: '自社環境でAIモデルを構築・運用' },
-              { e: '🌐', t: 'AIによるWeb制作', d: 'AIを活かしたサイト・プロダクト開発' },
-              { e: '🔬', t: 'AI活用の研究開発', d: '業務へのAI応用を探求' },
+              { e: '📊', t: 'データ分析の受託', d: '企業から預かったデータをローカルAIで分析' },
+              { e: '🔒', t: '安全なデータ環境', d: 'クラウドに出さず、自社サーバー内で完結' },
+              { e: '🌐', t: '分析サイトの制作', d: 'データ受け取り・分析用のWebを制作' },
             ].map((c, i) => (
               <div key={i} style={{ border: '1px solid rgba(255,255,255,0.18)', borderRadius: 16, padding: 20 }}>
                 <div style={{ fontSize: 28, marginBottom: 8 }}>{c.e}</div>
@@ -106,7 +107,7 @@ export default function CompanyHome() {
                 ['設立', '（要入力：設立年月）'],
                 ['代表者', '（要入力：代表者名）'],
                 ['所在地', '（要入力：所在地）'],
-                ['事業内容', 'Webアプリ「RSEED」の開発・運営／ローカルAIの開発・運用／AIを活用したソリューション事業'],
+                ['事業内容', 'Webアプリ「RSEED」の開発・運営／ローカルAIによるデータ分析の受託／AIを活用したWeb制作・ソリューション事業'],
                 ['お問い合わせ', 'rita.sunada@rseed.xyz'],
                 ['ウェブサイト', 'https://rseed.xyz'],
               ].map(([k, v], i) => (
