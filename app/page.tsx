@@ -46,7 +46,6 @@ const SUPPORT_URL = ''
 // ※必ず対応ネットワークを明記（違うネットワークで送ると資金を失う）。載せるのは公開アドレスのみ。
 const SUPPORT_CRYPTO: { network: string; address: string }[] = [
   { network: 'Bitcoin (BTC)', address: 'bc1qhf2sdpvp84puzqgx4zzy49fpvllxy6qht8rx02' },
-  { network: 'ETH・USDC (Ethereum / Polygon / Base)', address: '0x35917c034C11b86D77982aa66Fe11BFc12754112' },
 ]
 const DAILY_AMOUNT = 0.005
 const MAX_SUPPLY = 20_000_000
