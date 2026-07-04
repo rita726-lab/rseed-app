@@ -42,9 +42,12 @@ const ARIGATOU_STAMPS = ['🌱', '💚', '🌸', '🙏', '🎉', '✨', '🌳', 
 // 応援（投げ銭）リンク。Buy Me a Coffee 等のURLを入れると、プロフィールに応援ボタンが出る。
 // 空のままだとボタンは表示されない。※RSEEDの残高・ランキングには一切影響しない（表現・応援のみ）
 const SUPPORT_URL = ''
-// 暗号資産での応援。network（例 'USDC (Polygon)'）と受取アドレスを入れると応援カードが出る。
-// 空のままだと非表示。※必ず対応ネットワークを明記すること（違うネットワークで送ると資金を失う）
-const SUPPORT_CRYPTO = { network: '', address: '' }
+// 暗号資産での応援。受取アドレスを並べるとプロフィールに応援カードが出る。
+// ※必ず対応ネットワークを明記（違うネットワークで送ると資金を失う）。載せるのは公開アドレスのみ。
+const SUPPORT_CRYPTO: { network: string; address: string }[] = [
+  { network: 'Bitcoin (BTC)', address: 'bc1qhf2sdpvp84puzqgx4zzy49fpvllxy6qht8rx02' },
+  { network: 'ETH・USDC (Ethereum / Polygon / Base)', address: '0x35917c034C11b86D77982aa66Fe11BFc12754112' },
+]
 const DAILY_AMOUNT = 0.005
 const MAX_SUPPLY = 20_000_000
 const TREASURY_ID = '00000000-0000-0000-0000-000000000000'
@@ -1274,16 +1277,20 @@ export default function Home() {
               </a>
             </div>
           )}
-          {SUPPORT_CRYPTO.address && (
+          {SUPPORT_CRYPTO.length > 0 && (
             <div style={{ ...W, border: borderGreen, borderRadius: 16, padding: '16px', marginTop: 14 }}>
               <div style={{ ...textGreen, fontSize: 12, fontWeight: 500, marginBottom: 4 }}>{t.supportCryptoCard}</div>
               <div style={{ ...textMuted, fontSize: 10, marginBottom: 10 }}>{t.supportCryptoDesc}</div>
-              <div style={{ ...textGreen, fontSize: 11, fontWeight: 500, marginBottom: 4 }}>{SUPPORT_CRYPTO.network}</div>
-              <div style={{ fontFamily: 'monospace', fontSize: 12, color: '#2d4a2d', background: '#f7fbf4', border: '0.5px solid #c8e8bc', borderRadius: 10, padding: '10px 12px', wordBreak: 'break-all', marginBottom: 10 }}>{SUPPORT_CRYPTO.address}</div>
-              <button onClick={() => { navigator.clipboard.writeText(SUPPORT_CRYPTO.address); showToast(t.addrCopied) }}
-                style={{ width: '100%', padding: '11px 0', borderRadius: 12, background: '#3a7d44', color: '#fff', fontWeight: 500, fontSize: 13, border: 'none', cursor: 'pointer' }}>
-                {t.supportCopyAddr}
-              </button>
+              {SUPPORT_CRYPTO.map((c, i) => (
+                <div key={i} style={{ marginBottom: i < SUPPORT_CRYPTO.length - 1 ? 12 : 0 }}>
+                  <div style={{ ...textGreen, fontSize: 11, fontWeight: 500, marginBottom: 4 }}>{c.network}</div>
+                  <div style={{ fontFamily: 'monospace', fontSize: 11, color: '#2d4a2d', background: '#f7fbf4', border: '0.5px solid #c8e8bc', borderRadius: 10, padding: '10px 12px', wordBreak: 'break-all', marginBottom: 6 }}>{c.address}</div>
+                  <button onClick={() => { navigator.clipboard.writeText(c.address); showToast(t.addrCopied) }}
+                    style={{ width: '100%', padding: '9px 0', borderRadius: 10, background: '#3a7d44', color: '#fff', fontWeight: 500, fontSize: 12, border: 'none', cursor: 'pointer' }}>
+                    {t.supportCopyAddr}
+                  </button>
+                </div>
+              ))}
             </div>
           )}
           <div style={{ ...W, border: borderGreen, borderRadius: 16, padding: '16px', marginTop: 14 }}>
