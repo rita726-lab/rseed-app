@@ -39,6 +39,9 @@ const TITLE_ORDER = ['SEED', 'SPROUT', 'BLOOM', 'LEGEND']
 const DISCORD_INVITE = 'https://discord.gg/VkPnNunw'
 const AVATAR_CHOICES = ['🌱', '🌿', '🌸', '🌳', '🍀', '🌻', '🐰', '🐿️', '🦊', '🐸', '🦋', '🐝']
 const ARIGATOU_STAMPS = ['🌱', '💚', '🌸', '🙏', '🎉', '✨', '🌳', '🦋', '🥰', '👏']
+// 応援（投げ銭）リンク。Buy Me a Coffee 等のURLを入れると、プロフィールに応援ボタンが出る。
+// 空のままだとボタンは表示されない。※RSEEDの残高・ランキングには一切影響しない（表現・応援のみ）
+const SUPPORT_URL = ''
 const DAILY_AMOUNT = 0.005
 const MAX_SUPPLY = 20_000_000
 const TREASURY_ID = '00000000-0000-0000-0000-000000000000'
@@ -106,6 +109,7 @@ const STR = {
     namePh: '名前を入力（2〜16文字）', save: '保存', avatarCard: '🎨 アバター', avatarDesc: '好きなアイコンを選んでね', joinDiscord: 'Discordコミュニティに参加', logout: 'ログアウト',
     redeemCard: '🎁 コードを入力', redeemDesc: 'イベントやSNSで配られた合言葉を入れるとRSEEDがもらえるよ', redeemPh: 'コードを入力', redeemBtn: '引換', redeem: 'コード引換', redeemInvalid: '⚠️ このコードは使えないよ', redeemUsed: 'このコードはもう使ったよ', redeemFull: '🙏 ごめん、先着100名に達したよ', redeemRemaining: (n: number) => `残り${n}名`, redeemClosed: '受付終了', redeemOk: (n: string) => `🎁 +${n} RSEED もらった！`,
     shareProfileCard: '🔗 公開ページをシェア', shareProfileDesc: '自分のページをSNSや友達に見せられるよ', shareProfileBtn: '🔗 リンクをコピー', profileLinkCopied: '🔗 リンクをコピーしたよ！',
+    supportCard: '🌱 このプロジェクトを応援', supportDesc: '「いいな」と思ったら、開発を応援してくれると嬉しいです（RSEEDの残高やランキングには影響しません）', supportBtn: '☕ 応援する',
     kujiHead: 'ARIGATOU KUJI', kujiTitle: 'ありがとうくじ', kujiDesc1: '大当たり 1%（100倍）/ 中当たり 9%（10倍）', kujiDesc2: 'ハズレ 90%（10%返還）', betLabel: '賭けるRSEED（0.001〜10）',
     balance: (b: string) => `残高：${b} RSEED`, drawing: '🎋 引いてる...', draw: '🎋 くじを引く', bigWin: '大当たり！！！', midWin: '中当たり！', miss: 'ハズレ...', wonAmt: (p: string) => `${p} RSEED 獲得`, again: 'もう一回',
     nameMin: '2文字以上にしてね', nameMax: '16文字以内にしてね', nameInvalid: '使えない文字が含まれてるよ', nameTaken: 'この名前はもう使われてるよ', nameSaveFail: '保存に失敗しました',
@@ -145,6 +149,7 @@ const STR = {
     namePh: 'Enter name (2-16 chars)', save: 'Save', avatarCard: '🎨 Avatar', avatarDesc: 'Pick your favorite icon', joinDiscord: 'Join Discord community', logout: 'Log out',
     redeemCard: '🎁 Enter a code', redeemDesc: 'Enter a code shared at events or on social media to get RSEED', redeemPh: 'Enter code', redeemBtn: 'Redeem', redeem: 'Code redeem', redeemInvalid: '⚠️ That code isn\'t valid', redeemUsed: 'You already used this code', redeemFull: '🙏 Sorry, the first 100 spots are gone', redeemRemaining: (n: number) => `${n} spots left`, redeemClosed: 'Closed', redeemOk: (n: string) => `🎁 +${n} RSEED received!`,
     shareProfileCard: '🔗 Share your page', shareProfileDesc: 'Show your page to friends or on social media', shareProfileBtn: '🔗 Copy link', profileLinkCopied: '🔗 Link copied!',
+    supportCard: '🌱 Support this project', supportDesc: 'If you like it, supporting the dev means a lot (it does not affect your RSEED balance or ranking)', supportBtn: '☕ Support',
     kujiHead: 'ARIGATOU KUJI', kujiTitle: 'Arigatou Lottery', kujiDesc1: 'Jackpot 1% (100x) / Win 9% (10x)', kujiDesc2: 'Miss 90% (10% back)', betLabel: 'Bet RSEED (0.001-10)',
     balance: (b: string) => `Balance: ${b} RSEED`, drawing: '🎋 Drawing...', draw: '🎋 Draw', bigWin: 'JACKPOT!!!', midWin: 'You win!', miss: 'Miss...', wonAmt: (p: string) => `${p} RSEED won`, again: 'Again',
     nameMin: 'At least 2 characters', nameMax: '16 characters or fewer', nameInvalid: 'Contains invalid characters', nameTaken: 'This name is already taken', nameSaveFail: 'Failed to save',
@@ -1254,6 +1259,16 @@ export default function Home() {
               {username ? t.shareProfileBtn : t.setNameFirst}
             </button>
           </div>
+          {SUPPORT_URL && (
+            <div style={{ ...W, border: borderGreen, borderRadius: 16, padding: '16px', marginTop: 14 }}>
+              <div style={{ ...textGreen, fontSize: 12, fontWeight: 500, marginBottom: 4 }}>{t.supportCard}</div>
+              <div style={{ ...textMuted, fontSize: 10, marginBottom: 10 }}>{t.supportDesc}</div>
+              <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer"
+                style={{ display: 'block', textAlign: 'center', textDecoration: 'none', padding: '11px 0', borderRadius: 12, background: '#3a7d44', color: '#fff', fontWeight: 500, fontSize: 13 }}>
+                {t.supportBtn}
+              </a>
+            </div>
+          )}
           <div style={{ ...W, border: borderGreen, borderRadius: 16, padding: '16px', marginTop: 14 }}>
             <div style={{ ...textGreen, fontSize: 12, fontWeight: 500, marginBottom: 4 }}>{t.avatarCard}</div>
             <div style={{ ...textMuted, fontSize: 10, marginBottom: 10 }}>{t.avatarDesc}</div>
