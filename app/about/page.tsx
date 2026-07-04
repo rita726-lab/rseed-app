@@ -71,6 +71,30 @@ export default function CompanyHome() {
         </div>
       </div>
 
+      {/* もうひとつの取り組み：ローカルAI */}
+      <div style={{ ...section, background: DEEP, color: '#fff' }}>
+        <div style={container}>
+          <h2 style={{ ...h2, color: MOSS }}>もうひとつの取り組み：ローカルAI</h2>
+          <p style={{ ...lead, color: '#cfe0c0' }}>
+            RSEEDと並行して、自社サーバー上で動作する<strong style={{ color: '#fff' }}>ローカルAI（オンプレミス型AI）</strong>の構築・運用に取り組んでいます。
+            クラウドに依存しないAI環境を強みに、AIを活用したWebサイト制作をはじめ、さまざまなソリューションの開発・研究を進めています。
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, marginTop: 24 }}>
+            {[
+              { e: '🖥️', t: 'ローカルAIサーバー', d: '自社環境でAIモデルを構築・運用' },
+              { e: '🌐', t: 'AIによるWeb制作', d: 'AIを活かしたサイト・プロダクト開発' },
+              { e: '🔬', t: 'AI活用の研究開発', d: '業務へのAI応用を探求' },
+            ].map((c, i) => (
+              <div key={i} style={{ border: '1px solid rgba(255,255,255,0.18)', borderRadius: 16, padding: 20 }}>
+                <div style={{ fontSize: 28, marginBottom: 8 }}>{c.e}</div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#fff', marginBottom: 4 }}>{c.t}</div>
+                <div style={{ fontSize: 12.5, color: '#cfe0c0', lineHeight: 1.7 }}>{c.d}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* 会社概要 */}
       <div style={{ ...section, background: CREAM }}>
         <div style={container}>
@@ -82,8 +106,8 @@ export default function CompanyHome() {
                 ['設立', '（要入力：設立年月）'],
                 ['代表者', '（要入力：代表者名）'],
                 ['所在地', '（要入力：所在地）'],
-                ['事業内容', 'Webアプリ「RSEED」の開発・運営／感謝の経済圏に関する事業'],
-                ['お問い合わせ', '（要入力：連絡用メールアドレス。例 info@rseed.xyz）'],
+                ['事業内容', 'Webアプリ「RSEED」の開発・運営／ローカルAIの開発・運用／AIを活用したソリューション事業'],
+                ['お問い合わせ', 'rita.sunada@rseed.xyz'],
                 ['ウェブサイト', 'https://rseed.xyz'],
               ].map(([k, v], i) => (
                 <tr key={i} style={{ borderBottom: '1px solid #dcebcb' }}>
