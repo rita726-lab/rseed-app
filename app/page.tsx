@@ -8,7 +8,7 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 )
 
-type Tab = 'home' | 'ranking' | 'arigatou' | 'nft' | 'profile' | 'wallet' | 'kuji'
+type Tab = 'home' | 'ranking' | 'arigatou' | 'nft' | 'profile' | 'wallet' | 'kuji' | 'tree'
 
 type RankUser = {
   id: string
@@ -20,7 +20,7 @@ type RankUser = {
 }
 
 type HistoryItem = {
-  type: 'mine' | 'arigatou_sent' | 'arigatou_received' | 'daily' | 'redeem'
+  type: 'mine' | 'arigatou_sent' | 'arigatou_received' | 'daily' | 'redeem' | 'kuji' | 'arigatou_bonus'
   amount: number
   created_at: string
   from_username?: string
@@ -39,6 +39,25 @@ const TITLE_ORDER = ['SEED', 'SPROUT', 'BLOOM', 'LEGEND']
 const DISCORD_INVITE = 'https://discord.gg/VkPnNunw'
 const AVATAR_CHOICES = ['🌱', '🌿', '🌸', '🌳', '🍀', '🌻', '🐰', '🐿️', '🦊', '🐸', '🦋', '🐝']
 const ARIGATOU_STAMPS = ['🌱', '💚', '🌸', '🙏', '🎉', '✨', '🌳', '🦋', '🥰', '👏']
+// ── v6.0 スタミナ制ありがとう ──
+// 残高は減らない。スタミナを消費し、未発行プールから双方にボーナス＋プール積立（ポジティブサム）
+const STAMINA_MAX = 20
+const STAMINA_REGEN_PER_HOUR = 1 // 1時間に1回復
+const DAILY_STAMINA = 5 // デイリーボーナスで回復する量
+const SEND_REWARD = { receiver: 0.005, sender: 0.002, pool: 0.003 } // 1ありがとうあたり
+// ── v6.0 ありがとうおみくじ ──
+const KUJI_COST = 0.01 // 1回のおみくじ料（100%みんなのプールへ）
+const OMIKUJI_STAMPS = ['🌟', '🍀', '🌈', '💎', '🔥', '🎐'] // 中吉で解放される限定スタンプ
+// ── v6.0 みんなの木 ──
+const TREE_STAGES = [
+  { min: 0, emoji: '🌰', ja: 'たね', en: 'Seed' },
+  { min: 3, emoji: '🌱', ja: 'め', en: 'Sprout' },
+  { min: 10, emoji: '🌿', ja: 'なえ', en: 'Seedling' },
+  { min: 30, emoji: '🪴', ja: 'わかぎ', en: 'Young tree' },
+  { min: 80, emoji: '🌳', ja: 'き', en: 'Tree' },
+  { min: 200, emoji: '🌲', ja: 'たいぼく', en: 'Great tree' },
+  { min: 500, emoji: '🎄', ja: 'でんせつの大樹', en: 'Legendary tree' },
+]
 // 応援（投げ銭）リンク。Buy Me a Coffee 等のURLを入れると、プロフィールに応援ボタンが出る。
 // 空のままだとボタンは表示されない。※RSEEDの残高・ランキングには一切影響しない（表現・応援のみ）
 const SUPPORT_URL = ''
@@ -105,8 +124,10 @@ const STR = {
     receiving: '受け取り中...', claim: (a: string) => `⛏️ ${a} RSEEDを受け取る`, waiting: '⏳ 溜まるのを待ってね', sendArigatou: '💚 ありがとうを送る',
     recentHistory: 'RECENT HISTORY', noHistory: 'まだ履歴がないよ', mining: 'マイニング', arigatouSent: 'ありがとう送信', arigatouReceived: 'ありがとう受け取り',
     ranking: 'RANKING', anon: '匿名',
-    sendArigatouTitle: 'SEND ARIGATOU', recipient: '送る相手のユーザー名', amountLabel: '量（1 = 0.01 RSEED消費）',
-    costBalance: (c: string, b: string) => `消費：${c} RSEED　／　残高：${b} RSEED`,
+    sendArigatouTitle: 'SEND ARIGATOU', recipient: '送る相手のユーザー名', amountLabel: '送るありがとうの数（スタミナを消費）',
+    costBalance: (c: string, b: string) => `消費スタミナ：${c}　／　残り：${b}`,
+    staminaLabel: (s: number, m: number) => `⚡ 感謝スタミナ ${s}/${m}（1時間に1回復）`, notEnoughStamina: '⚡ スタミナが足りないよ。時間で回復するから待っててね',
+    arigatouBonusToast: (r: string) => `💚 ありがとうを送ったよ！ボーナス +${r} RSEED🌟`, arigatouBonus: 'ありがとうボーナス',
     nftGallery: 'NFT GALLERY', unlockAt: (t: string) => `${t}で解放`, rankUpUnlock: '🌱 称号を上げてNFTを解放しよう', nftGalleryDesc: 'ありがとうを送るほど称号が上がり、新しいNFTがアンロックされるよ。LEGENDだけのGenesis Seedは限定10枚🌳',
     walletBalance: 'WALLET BALANCE', totalReceived: '受け取り総額', totalSent: '送った総額', fAll: 'すべて', fReceived: 'もらった', fSent: '送った', fMine: 'マイニング', noHistory2: '履歴がないよ',
     profile: 'PROFILE', noName: '名前未設定', arigatouTotal: (n: number) => `ありがとう累計 ${n}回`, statBalance: 'RSEED残高', statArigatou: 'ありがとう数', statNft: 'NFT保有',
@@ -116,12 +137,18 @@ const STR = {
     shareProfileCard: '🔗 公開ページをシェア', shareProfileDesc: '自分のページをSNSや友達に見せられるよ', shareProfileBtn: '🔗 リンクをコピー', profileLinkCopied: '🔗 リンクをコピーしたよ！',
     supportCard: '🌱 このプロジェクトを応援', supportDesc: '「いいな」と思ったら、開発を応援してくれると嬉しいです（RSEEDの残高やランキングには影響しません）', supportBtn: '☕ 応援する',
     supportCryptoCard: '🌱 暗号資産で応援', supportCryptoDesc: '下のアドレスに送ってもらえると開発の励みになります（RSEEDの残高やランキングには影響しません）', supportCopyAddr: '📋 アドレスをコピー', addrCopied: '📋 アドレスをコピーしたよ！',
-    kujiHead: 'ARIGATOU KUJI', kujiTitle: 'ありがとうくじ', kujiDesc1: '大当たり 1%（100倍）/ 中当たり 9%（10倍）', kujiDesc2: 'ハズレ 90%（10%返還）', betLabel: '賭けるRSEED（0.001〜10）',
-    balance: (b: string) => `残高：${b} RSEED`, drawing: '🎋 引いてる...', draw: '🎋 くじを引く', bigWin: '大当たり！！！', midWin: '中当たり！', miss: 'ハズレ...', wonAmt: (p: string) => `${p} RSEED 獲得`, again: 'もう一回',
+    kujiHead: 'ARIGATOU OMIKUJI', kujiTitle: 'ありがとうおみくじ', kujiDesc1: '🌟大吉1%：マイニング10倍(24h)　🌱中吉9%：限定スタンプ', kujiDesc2: '🍵小吉90%：今日のお告げ／使ったRSEEDは全部みんなのプールへ', betLabel: `1回 ${'0.01'} RSEED（100%プール還元・誰も損しない）`,
+    balance: (b: string) => `残高：${b} RSEED`, drawing: '🎋 引いてる...', draw: '🎋 おみくじを引く', bigWin: '🌟 大吉！', midWin: '🌱 中吉！', miss: '🍵 小吉', again: 'もう一回',
+    daiEffect: '聖なる苗木バフ発動！24時間マイニング速度10倍🌟', chuEffect: (s: string) => `限定スタンプ「${s}」を解放したよ！`, chuAll: '限定スタンプは全部持ってるよ！えらい🌟', shoEffect: '今日のお告げ',
+    buffActive: (h: number) => `🌟 聖なる苗木バフ発動中（残り${h}時間・マイニング10倍）`, kujiHistory: 'おみくじ',
+    oracles: ['今日のきみの「ありがとう」は、誰かの一日を変えるよ🌱', '小さな感謝が、大きな木を育てる。今日も一歩ずつ🌿', '与える人がいちばん豊かになる。それがこの森のルール🌳', 'きみが植えた種は、見えないところで芽を出してるよ🌰', '感謝は巡る。今日出したものは、いつか還ってくる💚', 'ゆっくりでいい。木は一日では育たないから🍵'],
     nameMin: '2文字以上にしてね', nameMax: '16文字以内にしてね', nameInvalid: '使えない文字が含まれてるよ', nameTaken: 'この名前はもう使われてるよ', nameSaveFail: '保存に失敗しました',
     nameSaved: '✨ 名前を保存したよ！', earned: (a: string) => `🌱 +${a} RSEED 獲得！`, saveFailed: '⚠️ 保存に失敗：', userNotFound: 'ユーザーが見つかりません', notEnough: 'RSEEDが足りません', arigatouToast: '💚 ありがとうを送ったよ！',
     kujiRange: '0.001〜10 RSEEDで入力してね', kujiNotEnough: 'RSEEDが足りない！', titleUp: (t: string) => `🎉 称号アップ！「${t}」になったよ`, avatarSaved: '✨ アバターを変更したよ！',
-    navHome: 'ホーム', navRank: 'ランク', navKuji: 'くじ', navNft: 'NFT', navProfile: 'プロフィール',
+    navHome: 'ホーム', navRank: 'ランク', navKuji: 'おみくじ', navNft: 'NFT', navProfile: 'プロフィール', navTree: '木',
+    treeHead: 'MINNA NO KI', treeTitle: 'みんなの木', treeDesc: 'みんなが「ありがとう」を送り合うほど、この木は育つよ。奪い合わずに、育て合おう🌱',
+    treeTotal: (n: number) => `みんなのありがとう合計 ${n}回`, treeYours: (n: number) => `きみが受け取ったありがとう：${n}回`,
+    treeNext: (n: number, s: string) => `つぎの「${s}」まで あと${n}回`, treeMax: '🎉 でんせつの大樹に到達！みんなありがとう！',
     notifTitle: 'お知らせ', notifEmpty: 'まだお知らせはないよ', gotArigatou: '🌱 ありがとうをもらった！', navWallet: 'ウォレット',
     share: '📤 シェアする', linkCopied: '📋 シェア文をコピーしたよ！',
     msgLabel: 'メッセージ（任意・50文字まで）', msgPh: '例：手伝ってくれてありがとう！',
@@ -146,8 +173,10 @@ const STR = {
     receiving: 'Claiming...', claim: (a: string) => `⛏️ Claim ${a} RSEED`, waiting: '⏳ Waiting to fill up', sendArigatou: '💚 Send arigatou',
     recentHistory: 'RECENT HISTORY', noHistory: 'No history yet', mining: 'Mining', arigatouSent: 'Arigatou sent', arigatouReceived: 'Arigatou received',
     ranking: 'RANKING', anon: 'Anonymous',
-    sendArigatouTitle: 'SEND ARIGATOU', recipient: "Recipient's username", amountLabel: 'Amount (1 = 0.01 RSEED)',
-    costBalance: (c: string, b: string) => `Cost: ${c} RSEED　/　Balance: ${b} RSEED`,
+    sendArigatouTitle: 'SEND ARIGATOU', recipient: "Recipient's username", amountLabel: 'Arigatou to send (uses stamina)',
+    costBalance: (c: string, b: string) => `Stamina cost: ${c}　/　Left: ${b}`,
+    staminaLabel: (s: number, m: number) => `⚡ Gratitude stamina ${s}/${m} (recovers 1/hour)`, notEnoughStamina: '⚡ Not enough stamina. It recovers over time!',
+    arigatouBonusToast: (r: string) => `💚 Arigatou sent! Bonus +${r} RSEED🌟`, arigatouBonus: 'Arigatou bonus',
     nftGallery: 'NFT GALLERY', unlockAt: (t: string) => `Unlock at ${t}`, rankUpUnlock: '🌱 Rank up to unlock NFTs', nftGalleryDesc: 'The more arigatou you exchange, the higher your rank and the more NFTs unlock. Genesis Seed is LEGEND-only, limited to 10 🌳',
     walletBalance: 'WALLET BALANCE', totalReceived: 'Total received', totalSent: 'Total sent', fAll: 'All', fReceived: 'Received', fSent: 'Sent', fMine: 'Mining', noHistory2: 'No history',
     profile: 'PROFILE', noName: 'No name set', arigatouTotal: (n: number) => `${n} arigatou received`, statBalance: 'Balance', statArigatou: 'Arigatou', statNft: 'NFTs',
@@ -157,12 +186,18 @@ const STR = {
     shareProfileCard: '🔗 Share your page', shareProfileDesc: 'Show your page to friends or on social media', shareProfileBtn: '🔗 Copy link', profileLinkCopied: '🔗 Link copied!',
     supportCard: '🌱 Support this project', supportDesc: 'If you like it, supporting the dev means a lot (it does not affect your RSEED balance or ranking)', supportBtn: '☕ Support',
     supportCryptoCard: '🌱 Support with crypto', supportCryptoDesc: 'Sending to the address below really helps development (it does not affect your RSEED balance or ranking)', supportCopyAddr: '📋 Copy address', addrCopied: '📋 Address copied!',
-    kujiHead: 'ARIGATOU KUJI', kujiTitle: 'Arigatou Lottery', kujiDesc1: 'Jackpot 1% (100x) / Win 9% (10x)', kujiDesc2: 'Miss 90% (10% back)', betLabel: 'Bet RSEED (0.001-10)',
-    balance: (b: string) => `Balance: ${b} RSEED`, drawing: '🎋 Drawing...', draw: '🎋 Draw', bigWin: 'JACKPOT!!!', midWin: 'You win!', miss: 'Miss...', wonAmt: (p: string) => `${p} RSEED won`, again: 'Again',
+    kujiHead: 'ARIGATOU OMIKUJI', kujiTitle: 'Arigatou Omikuji', kujiDesc1: '🌟 Great luck 1%: 10x mining (24h)　🌱 Good luck 9%: limited stamp', kujiDesc2: '🍵 Small luck 90%: daily oracle / 100% of the fee goes to the community pool', betLabel: `0.01 RSEED per draw (100% to the pool — nobody loses)`,
+    balance: (b: string) => `Balance: ${b} RSEED`, drawing: '🎋 Drawing...', draw: '🎋 Draw omikuji', bigWin: '🌟 Great luck!', midWin: '🌱 Good luck!', miss: '🍵 Small luck', again: 'Again',
+    daiEffect: 'Sacred Sapling buff! 10x mining speed for 24 hours 🌟', chuEffect: (s: string) => `Limited stamp "${s}" unlocked!`, chuAll: 'You already own every limited stamp! Amazing 🌟', shoEffect: "Today's oracle",
+    buffActive: (h: number) => `🌟 Sacred Sapling active (${h}h left · 10x mining)`, kujiHistory: 'Omikuji',
+    oracles: ['Your "thank you" today will change someone\'s whole day 🌱', 'Small gratitude grows a great tree. Step by step 🌿', 'The one who gives becomes the richest. That\'s the rule of this forest 🌳', 'The seed you planted is sprouting where you can\'t see 🌰', 'Gratitude circulates. What you give comes back around 💚', 'Take your time. A tree doesn\'t grow in a day 🍵'],
     nameMin: 'At least 2 characters', nameMax: '16 characters or fewer', nameInvalid: 'Contains invalid characters', nameTaken: 'This name is already taken', nameSaveFail: 'Failed to save',
     nameSaved: '✨ Name saved!', earned: (a: string) => `🌱 +${a} RSEED earned!`, saveFailed: '⚠️ Save failed: ', userNotFound: 'User not found', notEnough: 'Not enough RSEED', arigatouToast: '💚 Arigatou sent!',
     kujiRange: 'Enter between 0.001 and 10 RSEED', kujiNotEnough: 'Not enough RSEED!', titleUp: (t: string) => `🎉 Rank up! You're now ${t}`, avatarSaved: '✨ Avatar updated!',
-    navHome: 'Home', navRank: 'Rank', navKuji: 'Lottery', navNft: 'NFT', navProfile: 'Profile',
+    navHome: 'Home', navRank: 'Rank', navKuji: 'Omikuji', navNft: 'NFT', navProfile: 'Profile', navTree: 'Tree',
+    treeHead: 'COMMUNITY TREE', treeTitle: 'Our Tree', treeDesc: 'The more we send arigatou to each other, the bigger this tree grows. Grow together, not apart 🌱',
+    treeTotal: (n: number) => `Total arigatou: ${n}`, treeYours: (n: number) => `Arigatou you received: ${n}`,
+    treeNext: (n: number, s: string) => `${n} more to reach "${s}"`, treeMax: '🎉 The Legendary Tree! Thank you everyone!',
     notifTitle: 'Notifications', notifEmpty: 'No notifications yet', gotArigatou: '🌱 You received arigatou!', navWallet: 'Wallet',
     share: '📤 Share', linkCopied: '📋 Share text copied!',
     msgLabel: 'Message (optional, up to 50 chars)', msgPh: 'e.g. Thanks for helping me!',
@@ -327,9 +362,12 @@ export default function Home() {
   const [sendingArigatou, setSendingArigatou] = useState(false)
   const [toast, setToast] = useState('')
   const [walletFilter, setWalletFilter] = useState<'all' | 'mine' | 'sent' | 'received'>('all')
-  const [kujiAmount, setKujiAmount] = useState('0.01')
-  const [kujiResult, setKujiResult] = useState<null | { type: 'big' | 'mid' | 'miss'; payout: number; bet: number }>(null)
+  const [kujiResult, setKujiResult] = useState<null | { kind: 'dai' | 'chu' | 'sho'; stamp?: string; oracle?: string }>(null)
   const [kujiPlaying, setKujiPlaying] = useState(false)
+  const [stamina, setStamina] = useState(STAMINA_MAX)
+  const [miningBuffUntil, setMiningBuffUntil] = useState<string | null>(null)
+  const [unlockedStamps, setUnlockedStamps] = useState<string[]>([])
+  const [treeTotal, setTreeTotal] = useState(0)
   const [username, setUsername] = useState('')
   const [usernameInput, setUsernameInput] = useState('')
   const [savingName, setSavingName] = useState(false)
@@ -351,7 +389,7 @@ export default function Home() {
       const u = session?.user ?? null
       setUser(u)
       if (u) {
-        await loadUser(u.id); await loadRanking(); await loadWeekly(); await loadTotalSupply(); await loadPool(); await loadRedeemRemaining()
+        await loadUser(u.id); await loadRanking(); await loadWeekly(); await loadTotalSupply(); await loadPool(); await loadRedeemRemaining(); await loadTree()
         if (!localStorage.getItem('rseed_tutorial_seen')) setShowTutorial(true)
       }
       setLoading(false)
@@ -450,15 +488,19 @@ export default function Home() {
     await loadRanking()
   }
 
-  const calcAccumulated = (lm: string | null) => {
-    if (!lm) return { hours: 24, rseed: 0.024, frac: 1 }
+  // 大吉バフ（聖なる苗木）中はマイニング10倍
+  const buffMultiplier = (buffUntil: string | null) => (buffUntil && new Date(buffUntil).getTime() > Date.now()) ? 10 : 1
+
+  const calcAccumulated = (lm: string | null, buffUntil: string | null) => {
+    const mult = buffMultiplier(buffUntil)
+    if (!lm) return { hours: 24, rseed: 0.024 * mult, frac: 1 }
     const diff = Date.now() - new Date(lm).getTime()
     const rawHours = Math.min(diff / 3600000, 24)
-    return { hours: Math.floor(rawHours), rseed: rawHours * 0.001, frac: rawHours / 24 }
+    return { hours: Math.floor(rawHours), rseed: rawHours * 0.001 * mult, frac: rawHours / 24 }
   }
 
-  const applyAccumulated = (lm: string | null) => {
-    const { hours, rseed: acc, frac } = calcAccumulated(lm)
+  const applyAccumulated = (lm: string | null, buffUntil: string | null = miningBuffUntil) => {
+    const { hours, rseed: acc, frac } = calcAccumulated(lm, buffUntil)
     setAccumulatedHours(hours)
     setAccumulatedRseed(acc)
     setAccumulatedFrac(frac)
@@ -467,7 +509,7 @@ export default function Home() {
   const loadUser = async (uid: string) => {
     // 行が無ければ作る（既にあれば何もしない）→ 以降の保存が必ず通るように
     await supabase.from('users').upsert({ id: uid, rseed: 0, arigatou_count: 0 }, { onConflict: 'id', ignoreDuplicates: true })
-    const { data } = await supabase.from('users').select('rseed, last_mined, arigatou_count, username, avatar').eq('id', uid).single()
+    const { data } = await supabase.from('users').select('rseed, last_mined, arigatou_count, username, avatar, stamina, stamina_updated, mining_buff_until, unlocked_stamps').eq('id', uid).single()
     if (!data) return
     setRseed(data.rseed ?? 0)
     setArigatouCount(data.arigatou_count ?? 0)
@@ -475,7 +517,18 @@ export default function Home() {
     setUsernameInput(data.username ?? '')
     if (data.avatar) setAvatar(data.avatar)
     setLastMined(data.last_mined)
-    applyAccumulated(data.last_mined)
+    setMiningBuffUntil(data.mining_buff_until ?? null)
+    setUnlockedStamps(data.unlocked_stamps ?? [])
+    // スタミナの時間回復（1時間に+1、上限まで）。回復分があればDBにも反映
+    const baseStamina = data.stamina ?? STAMINA_MAX
+    const updatedAt = data.stamina_updated ? new Date(data.stamina_updated).getTime() : Date.now()
+    const regen = Math.floor((Date.now() - updatedAt) / 3600000) * STAMINA_REGEN_PER_HOUR
+    const newStamina = Math.min(baseStamina + Math.max(regen, 0), STAMINA_MAX)
+    setStamina(newStamina)
+    if (newStamina !== baseStamina) {
+      await supabase.from('users').update({ stamina: newStamina, stamina_updated: new Date().toISOString() }).eq('id', uid)
+    }
+    applyAccumulated(data.last_mined, data.mining_buff_until ?? null)
     const { data: dd } = await supabase.from('users').select('last_daily').eq('id', uid).maybeSingle()
     if (dd && 'last_daily' in dd) setLastDaily(dd.last_daily)
     const { data: hist } = await supabase.from('history').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(10)
@@ -517,6 +570,12 @@ export default function Home() {
   const loadTotalSupply = async () => {
     const { data } = await supabase.from('users').select('rseed')
     if (data) setTotalSupply(data.reduce((s, u) => s + (u.rseed ?? 0), 0))
+  }
+
+  // みんなの木：全ユーザーの「もらったありがとう」合計で育つ
+  const loadTree = async () => {
+    const { data } = await supabase.from('users').select('arigatou_count').neq('id', TREASURY_ID)
+    if (data) setTreeTotal(data.reduce((s, u) => s + (u.arigatou_count ?? 0), 0))
   }
 
   const loadPool = async () => {
@@ -580,10 +639,12 @@ export default function Home() {
     setClaimingDaily(true)
     const now = new Date().toISOString()
     const newBalance = rseed + DAILY_AMOUNT
-    const { error } = await supabase.from('users').update({ rseed: newBalance, last_daily: now }).eq('id', user.id)
+    const newStamina = Math.min(stamina + DAILY_STAMINA, STAMINA_MAX)
+    const { error } = await supabase.from('users').update({ rseed: newBalance, last_daily: now, stamina: newStamina, stamina_updated: now }).eq('id', user.id)
     if (!error) {
       await supabase.from('history').insert({ user_id: user.id, type: 'daily', amount: DAILY_AMOUNT })
       setRseed(newBalance)
+      setStamina(newStamina)
       setLastDaily(now)
       setFireworks(true)
       playSound('win')
@@ -654,62 +715,90 @@ export default function Home() {
     setLimitRemaining(out)
   }
 
+  // v6.0 スタミナ制：残高は減らない。スタミナを消費し、未発行プールから
+  // 送信者・受信者の双方にボーナス、さらに一定割合を「みんなのプール」へ積立（完全ポジティブサム）
   const handleSendArigatou = async () => {
     if (!user || !arigatouTarget.trim() || sendingArigatou) return
     setSendingArigatou(true)
     const { data: target } = await supabase.from('users').select('id, rseed, arigatou_count').eq('username', arigatouTarget.trim()).single()
     if (!target) { showToast(t.userNotFound); setSendingArigatou(false); return }
-    const cost = arigatouAmount * 0.01
-    if (rseed < cost) { showToast(t.notEnough); setSendingArigatou(false); return }
-    await supabase.from('users').update({ rseed: rseed - cost }).eq('id', user.id)
-    await supabase.from('users').update({ rseed: target.rseed + arigatouAmount * 0.005, arigatou_count: (target.arigatou_count ?? 0) + 1 }).eq('id', target.id)
-    // 使われた差額は燃やさず「みんなのプール」へ集める（ポジティブサム）
-    const poolAdd = cost - arigatouAmount * 0.005
+    const n = arigatouAmount
+    if (stamina < n) { showToast(t.notEnoughStamina); setSendingArigatou(false); return }
+    const now = new Date().toISOString()
+    const senderReward = SEND_REWARD.sender * n
+    const receiverReward = SEND_REWARD.receiver * n
+    const poolAdd = SEND_REWARD.pool * n
+    const newStamina = stamina - n
+    // 送信者：スタミナ消費＋ボーナス付与（残高は減らない）
+    await supabase.from('users').update({ rseed: rseed + senderReward, stamina: newStamina, stamina_updated: now }).eq('id', user.id)
+    // 受信者：ボーナス付与＋ありがとうカウント
+    await supabase.from('users').update({ rseed: target.rseed + receiverReward, arigatou_count: (target.arigatou_count ?? 0) + 1 }).eq('id', target.id)
+    // みんなのプールへ積立
     const { data: tre } = await supabase.from('users').select('rseed').eq('id', TREASURY_ID).maybeSingle()
     const newPool = (tre?.rseed ?? 0) + poolAdd
     await supabase.from('users').upsert({ id: TREASURY_ID, rseed: newPool, arigatou_count: 0 }, { onConflict: 'id' })
     setPoolAmount(newPool)
     const msg = arigatouMessage.trim().slice(0, 50)
     const rows = [
-      { user_id: user.id, type: 'arigatou_sent', amount: cost, message: msg, to_username: arigatouTarget.trim() },
-      { user_id: target.id, type: 'arigatou_received', amount: arigatouAmount * 0.005, message: msg, from_username: username },
+      { user_id: user.id, type: 'arigatou_bonus', amount: senderReward, message: msg, to_username: arigatouTarget.trim() },
+      { user_id: target.id, type: 'arigatou_received', amount: receiverReward, message: msg, from_username: username },
     ]
     const { error: histErr } = await supabase.from('history').insert(rows)
     if (histErr) {
       // message / username 列が未作成でも履歴だけは残す
       await supabase.from('history').insert(rows.map(({ message, from_username, to_username, ...r }) => r))
     }
-    setRseed(r => r - cost)
+    setRseed(r => r + senderReward)
+    setStamina(newStamina)
     setArigatouTarget('')
     setArigatouMessage('')
     playSound('pop')
-    showToast(t.arigatouToast)
+    showToast(t.arigatouBonusToast(senderReward.toFixed(3)))
+    await loadTree()
     setSendingArigatou(false)
   }
 
+  // v6.0 ありがとうおみくじ：誰も損しないエンタメ。使ったRSEEDは100%みんなのプールへ。
+  // 大吉=マイニング10倍バフ(24h) / 中吉=限定スタンプ解放 / 小吉=今日のお告げ
   const handleKuji = async () => {
     if (!user || kujiPlaying) return
-    const bet = parseFloat(kujiAmount)
-    if (isNaN(bet) || bet < 0.001 || bet > 10) { showToast(t.kujiRange); return }
-    if (rseed < bet) { showToast(t.kujiNotEnough); return }
+    if (rseed < KUJI_COST) { showToast(t.kujiNotEnough); return }
     setKujiPlaying(true)
     setKujiResult(null)
     await new Promise(r => setTimeout(r, 1800))
+    const newBalance = rseed - KUJI_COST
+    // おみくじ料は100%みんなのプールへ（誰も損しない・燃やさない）
+    const { data: tre } = await supabase.from('users').select('rseed').eq('id', TREASURY_ID).maybeSingle()
+    const newPool = (tre?.rseed ?? 0) + KUJI_COST
+    await supabase.from('users').upsert({ id: TREASURY_ID, rseed: newPool, arigatou_count: 0 }, { onConflict: 'id' })
+    setPoolAmount(newPool)
     const rand = Math.random()
-    let type: 'big' | 'mid' | 'miss'
-    let payout: number
-    if (rand < 0.01) { type = 'big'; payout = bet * 100 }
-    else if (rand < 0.10) { type = 'mid'; payout = bet * 10 }
-    else { type = 'miss'; payout = bet * 0.1 }
-    const diff = payout - bet
-    const newBalance = rseed + diff
-    await supabase.from('users').update({ rseed: newBalance }).eq('id', user.id)
-    await supabase.from('history').insert({ user_id: user.id, type: diff >= 0 ? 'arigatou_received' : 'arigatou_sent', amount: Math.abs(diff) })
+    if (rand < 0.01) {
+      // 🌟 大吉：聖なる苗木バフ（24時間マイニング10倍）
+      const until = new Date(Date.now() + 24 * 3600000).toISOString()
+      await supabase.from('users').update({ rseed: newBalance, mining_buff_until: until }).eq('id', user.id)
+      setMiningBuffUntil(until)
+      applyAccumulated(lastMined, until)
+      setKujiResult({ kind: 'dai' })
+      setFireworks(true); playSound('win')
+    } else if (rand < 0.10) {
+      // 🌱 中吉：限定スタンプを1つ解放（未所持からランダム）
+      const remaining = OMIKUJI_STAMPS.filter(s => !unlockedStamps.includes(s))
+      const stamp = remaining.length > 0 ? remaining[Math.floor(Math.random() * remaining.length)] : undefined
+      const newStamps = stamp ? [...unlockedStamps, stamp] : unlockedStamps
+      await supabase.from('users').update({ rseed: newBalance, unlocked_stamps: newStamps }).eq('id', user.id)
+      setUnlockedStamps(newStamps)
+      setKujiResult({ kind: 'chu', stamp })
+      playSound('success')
+    } else {
+      // 🍵 小吉：今日のお告げ
+      const oracle = t.oracles[Math.floor(Math.random() * t.oracles.length)]
+      await supabase.from('users').update({ rseed: newBalance }).eq('id', user.id)
+      setKujiResult({ kind: 'sho', oracle })
+      playSound('pop')
+    }
+    await supabase.from('history').insert({ user_id: user.id, type: 'kuji', amount: KUJI_COST })
     setRseed(newBalance)
-    setKujiResult({ type, payout, bet })
-    if (type === 'big') { setFireworks(true); playSound('win') }
-    else if (type === 'mid') playSound('success')
-    else playSound('pop')
     setKujiPlaying(false)
   }
 
@@ -904,6 +993,11 @@ export default function Home() {
 
       {tab === 'home' && (
         <>
+          {buffMultiplier(miningBuffUntil) > 1 && (
+            <div style={{ margin: '12px 16px 0', padding: '12px 16px', borderRadius: 14, background: '#fdf6e0', border: '1px solid #f0c040', color: '#b8860b', fontSize: 12, fontWeight: 500, textAlign: 'center' }}>
+              {t.buffActive(Math.max(Math.ceil((new Date(miningBuffUntil!).getTime() - Date.now()) / 3600000), 1))}
+            </div>
+          )}
           {!username && (
             <div onClick={() => setTab('profile')}
               style={{ margin: '12px 16px 0', padding: '14px 16px', borderRadius: 14, background: '#fff7e8', border: '0.5px solid #f0d8a8', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -992,13 +1086,13 @@ export default function Home() {
               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: i < history.length - 1 ? '0.5px solid #e8f4e0' : 'none' }}>
                 <div>
                   <div style={{ ...textPrimary, fontSize: 13 }}>
-                    {h.type === 'mine' ? `⛏️ ${t.mining}` : h.type === 'daily' ? `🎁 ${t.daily}` : h.type === 'redeem' ? `🎁 ${t.redeem}` : h.type === 'arigatou_sent' ? `💚 ${t.arigatouSent}` : `🌱 ${t.arigatouReceived}`}
+                    {h.type === 'mine' ? `⛏️ ${t.mining}` : h.type === 'daily' ? `🎁 ${t.daily}` : h.type === 'redeem' ? `🎁 ${t.redeem}` : h.type === 'kuji' ? `🎋 ${t.kujiHistory}` : h.type === 'arigatou_bonus' ? `💫 ${t.arigatouBonus}` : h.type === 'arigatou_sent' ? `💚 ${t.arigatouSent}` : `🌱 ${t.arigatouReceived}`}
                   </div>
                   {h.message && <div style={{ ...textGreen, fontSize: 11, marginTop: 1 }}>「{h.message}」</div>}
                   <div style={{ ...textMuted, fontSize: 11 }}>{timeAgo(h.created_at, lang)}</div>
                 </div>
                 <div style={{ ...textGreen, fontSize: 12, fontFamily: 'monospace' }}>
-                  {h.type === 'arigatou_sent' ? '-' : '+'}{h.amount.toFixed(4)} RSEED
+                  {h.type === 'arigatou_sent' || h.type === 'kuji' ? '-' : '+'}{h.amount.toFixed(4)} RSEED
                 </div>
               </div>
             ))}
@@ -1061,7 +1155,7 @@ export default function Home() {
             <div>
               <div style={{ ...textMuted, fontSize: 11, marginBottom: 6 }}>{t.amountLabel}</div>
               <div style={{ display: 'flex', gap: 8 }}>
-                {[1, 5, 10, 50].map(n => (
+                {[1, 3, 5, 10].map(n => (
                   <button key={n} onClick={() => setArigatouAmount(n)}
                     style={{ flex: 1, padding: '8px 0', borderRadius: 20, background: arigatouAmount === n ? '#3a7d44' : '#edf7e8', color: arigatouAmount === n ? '#fff' : '#3a7d44', border: '0.5px solid #b8dda8', fontSize: 13, cursor: 'pointer' }}>
                     {n}
@@ -1072,9 +1166,9 @@ export default function Home() {
             <div>
               <div style={{ ...textMuted, fontSize: 11, marginBottom: 6 }}>{t.msgLabel}</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                {ARIGATOU_STAMPS.map(s => (
+                {[...ARIGATOU_STAMPS, ...unlockedStamps].map(s => (
                   <button key={s} type="button" onClick={() => setArigatouMessage(m => (m + s).slice(0, 50))}
-                    style={{ width: 34, height: 34, borderRadius: '50%', fontSize: 17, cursor: 'pointer', background: '#f7fbf4', border: '0.5px solid #c8e8bc', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    style={{ width: 34, height: 34, borderRadius: '50%', fontSize: 17, cursor: 'pointer', background: unlockedStamps.includes(s) ? '#fdf6e0' : '#f7fbf4', border: unlockedStamps.includes(s) ? '1px solid #f0c040' : '0.5px solid #c8e8bc', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     {s}
                   </button>
                 ))}
@@ -1082,8 +1176,14 @@ export default function Home() {
               <input type="text" maxLength={50} placeholder={t.msgPh} value={arigatouMessage} onChange={e => setArigatouMessage(e.target.value)}
                 style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '0.5px solid #c8e8bc', ...G, ...textPrimary, fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
             </div>
-            <div style={{ color: '#a0c4a0', fontSize: 11, textAlign: 'center' }}>
-              {t.costBalance((arigatouAmount * 0.01).toFixed(3), rseed.toFixed(4))}
+            <div>
+              <div style={{ ...textGreen, fontSize: 11, fontWeight: 500, marginBottom: 4 }}>{t.staminaLabel(stamina, STAMINA_MAX)}</div>
+              <div style={{ background: '#edf7e8', borderRadius: 6, height: 8, overflow: 'hidden' }}>
+                <div style={{ background: stamina >= arigatouAmount ? '#3a7d44' : '#e2a33a', height: '100%', width: `${(stamina / STAMINA_MAX) * 100}%`, borderRadius: 6, transition: 'width 0.3s' }} />
+              </div>
+              <div style={{ color: '#a0c4a0', fontSize: 11, textAlign: 'center', marginTop: 6 }}>
+                {t.costBalance(String(arigatouAmount), String(stamina))}
+              </div>
             </div>
             <button onClick={handleSendArigatou} disabled={sendingArigatou || !arigatouTarget.trim()}
               style={{ padding: '13px 0', borderRadius: 30, background: '#3a7d44', color: '#fff', fontWeight: 500, fontSize: 14, border: 'none', cursor: 'pointer', opacity: sendingArigatou || !arigatouTarget.trim() ? 0.5 : 1 }}>
@@ -1165,17 +1265,17 @@ export default function Home() {
             }).map((h, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px', borderBottom: '0.5px solid #f0f7ec' }}>
                 <div style={{ width: 34, height: 34, borderRadius: '50%', background: h.type === 'arigatou_sent' ? '#fff0f0' : '#edf7e8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>
-                  {h.type === 'mine' ? '⛏️' : h.type === 'daily' ? '🎁' : h.type === 'redeem' ? '🎁' : h.type === 'arigatou_sent' ? '💸' : '💚'}
+                  {h.type === 'mine' ? '⛏️' : h.type === 'daily' ? '🎁' : h.type === 'redeem' ? '🎁' : h.type === 'kuji' ? '🎋' : h.type === 'arigatou_bonus' ? '💫' : h.type === 'arigatou_sent' ? '💸' : '💚'}
                 </div>
                 <div style={{ flex: 1 }}>
                   <div style={{ ...textPrimary, fontSize: 13, fontWeight: 500 }}>
-                    {h.type === 'mine' ? t.mining : h.type === 'daily' ? t.daily : h.type === 'redeem' ? t.redeem : h.type === 'arigatou_sent' ? t.arigatouSent : t.arigatouReceived}
+                    {h.type === 'mine' ? t.mining : h.type === 'daily' ? t.daily : h.type === 'redeem' ? t.redeem : h.type === 'kuji' ? t.kujiHistory : h.type === 'arigatou_bonus' ? t.arigatouBonus : h.type === 'arigatou_sent' ? t.arigatouSent : t.arigatouReceived}
                   </div>
                   {h.message && <div style={{ ...textGreen, fontSize: 11 }}>「{h.message}」</div>}
                   <div style={{ color: '#a0c4a0', fontSize: 10, marginTop: 1 }}>{timeAgo(h.created_at, lang)}</div>
                 </div>
                 <div style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 500, color: h.type === 'arigatou_sent' ? '#e24b4a' : '#3a7d44' }}>
-                  {h.type === 'arigatou_sent' ? '-' : '+'}{h.amount.toFixed(3)}
+                  {h.type === 'arigatou_sent' || h.type === 'kuji' ? '-' : '+'}{h.amount.toFixed(3)}
                 </div>
               </div>
             ))}
@@ -1350,12 +1450,7 @@ export default function Home() {
               {t.kujiDesc1}<br/>{t.kujiDesc2}
             </div>
             <div style={{ marginBottom: 16 }}>
-              <div style={{ ...textMuted, fontSize: 11, marginBottom: 8 }}>{t.betLabel}</div>
-              <input
-                type="number" value={kujiAmount} onChange={e => setKujiAmount(e.target.value)}
-                min="0.001" max="10" step="0.001"
-                style={{ width: '100%', padding: '12px 16px', borderRadius: 12, border: '0.5px solid #c8e8bc', background: '#f7fbf4', color: '#2d4a2d', fontSize: 18, textAlign: 'center', outline: 'none', fontWeight: 500 }}
-              />
+              <div style={{ ...textGreen, fontSize: 12, fontWeight: 500, marginBottom: 4 }}>{t.betLabel}</div>
               <div style={{ ...textMuted, fontSize: 11, marginTop: 6 }}>{t.balance(rseed.toFixed(4))}</div>
             </div>
             <button onClick={handleKuji} disabled={kujiPlaying}
@@ -1365,18 +1460,17 @@ export default function Home() {
           </div>
 
           {kujiResult && (
-            <div style={{ marginTop: 16, ...W, border: kujiResult.type === 'big' ? '2px solid #f0c040' : kujiResult.type === 'mid' ? '1px solid #b8dda8' : borderGreen, borderRadius: 20, padding: '24px 20px', textAlign: 'center' }}>
+            <div style={{ marginTop: 16, ...W, border: kujiResult.kind === 'dai' ? '2px solid #f0c040' : kujiResult.kind === 'chu' ? '1px solid #b8dda8' : borderGreen, borderRadius: 20, padding: '24px 20px', textAlign: 'center' }}>
               <div style={{ fontSize: 52, marginBottom: 8 }}>
-                {kujiResult.type === 'big' ? '🎉' : kujiResult.type === 'mid' ? '✨' : '🌱'}
+                {kujiResult.kind === 'dai' ? '🌟' : kujiResult.kind === 'chu' ? (kujiResult.stamp ?? '🌱') : '🍵'}
               </div>
-              <div style={{ fontSize: 18, fontWeight: 500, color: kujiResult.type === 'big' ? '#b8860b' : kujiResult.type === 'mid' ? '#3a7d44' : '#8ab88a', marginBottom: 4 }}>
-                {kujiResult.type === 'big' ? t.bigWin : kujiResult.type === 'mid' ? t.midWin : t.miss}
+              <div style={{ fontSize: 18, fontWeight: 500, color: kujiResult.kind === 'dai' ? '#b8860b' : kujiResult.kind === 'chu' ? '#3a7d44' : '#8ab88a', marginBottom: 8 }}>
+                {kujiResult.kind === 'dai' ? t.bigWin : kujiResult.kind === 'chu' ? t.midWin : t.miss}
               </div>
-              <div style={{ color: '#2d6636', fontSize: 28, fontWeight: 500 }}>
-                {kujiResult.payout >= kujiResult.bet ? '+' : ''}{(kujiResult.payout - kujiResult.bet).toFixed(4)} RSEED
-              </div>
-              <div style={{ ...textMuted, fontSize: 11, marginTop: 4 }}>
-                {t.wonAmt(kujiResult.payout.toFixed(4))}
+              <div style={{ color: '#2d6636', fontSize: 14, lineHeight: 1.8 }}>
+                {kujiResult.kind === 'dai' ? t.daiEffect
+                  : kujiResult.kind === 'chu' ? (kujiResult.stamp ? t.chuEffect(kujiResult.stamp) : t.chuAll)
+                  : kujiResult.oracle}
               </div>
               <button onClick={() => setKujiResult(null)}
                 style={{ marginTop: 14, padding: '10px 28px', borderRadius: 30, background: '#edf7e8', color: '#3a7d44', border: '0.5px solid #b8dda8', fontSize: 13, cursor: 'pointer' }}>
@@ -1387,10 +1481,55 @@ export default function Home() {
         </div>
       )}
 
+      {tab === 'tree' && (() => {
+        const stageIdx = TREE_STAGES.reduce((acc, s, i) => (treeTotal >= s.min ? i : acc), 0)
+        const stage = TREE_STAGES[stageIdx]
+        const next = TREE_STAGES[stageIdx + 1]
+        const prevMin = stage.min
+        const frac = next ? Math.min((treeTotal - prevMin) / (next.min - prevMin), 1) : 1
+        return (
+          <div style={{ padding: '24px 16px' }}>
+            <div style={{ ...textMuted, fontSize: 10, letterSpacing: 1.5, marginBottom: 16, fontWeight: 500 }}>{t.treeHead}</div>
+            <div style={{ ...W, border: borderGreen, borderRadius: 20, padding: '28px 20px', textAlign: 'center' }}>
+              <div style={{ ...textPrimary, fontSize: 15, fontWeight: 500, marginBottom: 4 }}>🌱 {t.treeTitle}</div>
+              <div style={{ ...textMuted, fontSize: 11, lineHeight: 1.7, marginBottom: 18 }}>{t.treeDesc}</div>
+              {/* 木の本体：段階が進むほど大きく表示 */}
+              <div style={{ fontSize: 56 + stageIdx * 14, lineHeight: 1.2, marginBottom: 6, transition: 'font-size 0.5s' }}>{stage.emoji}</div>
+              <div style={pill}>{lang === 'ja' ? stage.ja : stage.en}</div>
+              <div style={{ color: '#2d6636', fontSize: 22, fontWeight: 600, fontFamily: 'monospace', marginTop: 14 }}>💚 {treeTotal}</div>
+              <div style={{ ...textMuted, fontSize: 11, marginTop: 2 }}>{t.treeTotal(treeTotal)}</div>
+              {/* 次の段階までのゲージ */}
+              <div style={{ background: '#edf7e8', borderRadius: 8, height: 12, overflow: 'hidden', marginTop: 16 }}>
+                <div style={{ background: '#3a7d44', height: '100%', width: `${Math.max(frac * 100, 3)}%`, borderRadius: 8, transition: 'width 0.5s' }} />
+              </div>
+              <div style={{ ...textGreen, fontSize: 12, fontWeight: 500, marginTop: 8 }}>
+                {next ? t.treeNext(next.min - treeTotal, lang === 'ja' ? next.ja : next.en) : t.treeMax}
+              </div>
+              {next && <div style={{ fontSize: 22, marginTop: 4 }}>{next.emoji}</div>}
+              <div style={{ ...textMuted, fontSize: 11, marginTop: 14 }}>{t.treeYours(arigatouCount)}</div>
+              <button onClick={() => setTab('arigatou')}
+                style={{ marginTop: 16, padding: '12px 28px', borderRadius: 30, background: '#3a7d44', color: '#fff', fontWeight: 500, fontSize: 13, border: 'none', cursor: 'pointer' }}>
+                💚 {t.sendArigatou}
+              </button>
+            </div>
+            {/* 成長の道のり */}
+            <div style={{ ...W, border: borderGreen, borderRadius: 16, padding: '14px 16px', marginTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+              {TREE_STAGES.map((s, i) => (
+                <div key={i} style={{ textAlign: 'center', opacity: i <= stageIdx ? 1 : 0.3 }}>
+                  <div style={{ fontSize: 16 + i * 2 }}>{s.emoji}</div>
+                  <div style={{ ...textMuted, fontSize: 8, marginTop: 2 }}>{s.min}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      })()}
+
       <div style={{ position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 420, ...W, borderTop: '0.5px solid #e0f0d8', padding: '10px 0 20px', display: 'flex', justifyContent: 'space-around', zIndex: 50 }}>
         {([
           { id: 'home', icon: '🏠', label: t.navHome },
           { id: 'wallet', icon: '👛', label: t.navWallet },
+          { id: 'tree', icon: '🌳', label: t.navTree },
           { id: 'kuji', icon: '🎋', label: t.navKuji },
           { id: 'ranking', icon: '🏆', label: t.navRank },
           { id: 'nft', icon: '🖼️', label: t.navNft },
