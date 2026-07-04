@@ -42,6 +42,9 @@ const ARIGATOU_STAMPS = ['🌱', '💚', '🌸', '🙏', '🎉', '✨', '🌳', 
 // 応援（投げ銭）リンク。Buy Me a Coffee 等のURLを入れると、プロフィールに応援ボタンが出る。
 // 空のままだとボタンは表示されない。※RSEEDの残高・ランキングには一切影響しない（表現・応援のみ）
 const SUPPORT_URL = ''
+// 暗号資産での応援。network（例 'USDC (Polygon)'）と受取アドレスを入れると応援カードが出る。
+// 空のままだと非表示。※必ず対応ネットワークを明記すること（違うネットワークで送ると資金を失う）
+const SUPPORT_CRYPTO = { network: '', address: '' }
 const DAILY_AMOUNT = 0.005
 const MAX_SUPPLY = 20_000_000
 const TREASURY_ID = '00000000-0000-0000-0000-000000000000'
@@ -110,6 +113,7 @@ const STR = {
     redeemCard: '🎁 コードを入力', redeemDesc: 'イベントやSNSで配られた合言葉を入れるとRSEEDがもらえるよ', redeemPh: 'コードを入力', redeemBtn: '引換', redeem: 'コード引換', redeemInvalid: '⚠️ このコードは使えないよ', redeemUsed: 'このコードはもう使ったよ', redeemFull: '🙏 ごめん、先着100名に達したよ', redeemRemaining: (n: number) => `残り${n}名`, redeemClosed: '受付終了', redeemOk: (n: string) => `🎁 +${n} RSEED もらった！`,
     shareProfileCard: '🔗 公開ページをシェア', shareProfileDesc: '自分のページをSNSや友達に見せられるよ', shareProfileBtn: '🔗 リンクをコピー', profileLinkCopied: '🔗 リンクをコピーしたよ！',
     supportCard: '🌱 このプロジェクトを応援', supportDesc: '「いいな」と思ったら、開発を応援してくれると嬉しいです（RSEEDの残高やランキングには影響しません）', supportBtn: '☕ 応援する',
+    supportCryptoCard: '🌱 暗号資産で応援', supportCryptoDesc: '下のアドレスに送ってもらえると開発の励みになります（RSEEDの残高やランキングには影響しません）', supportCopyAddr: '📋 アドレスをコピー', addrCopied: '📋 アドレスをコピーしたよ！',
     kujiHead: 'ARIGATOU KUJI', kujiTitle: 'ありがとうくじ', kujiDesc1: '大当たり 1%（100倍）/ 中当たり 9%（10倍）', kujiDesc2: 'ハズレ 90%（10%返還）', betLabel: '賭けるRSEED（0.001〜10）',
     balance: (b: string) => `残高：${b} RSEED`, drawing: '🎋 引いてる...', draw: '🎋 くじを引く', bigWin: '大当たり！！！', midWin: '中当たり！', miss: 'ハズレ...', wonAmt: (p: string) => `${p} RSEED 獲得`, again: 'もう一回',
     nameMin: '2文字以上にしてね', nameMax: '16文字以内にしてね', nameInvalid: '使えない文字が含まれてるよ', nameTaken: 'この名前はもう使われてるよ', nameSaveFail: '保存に失敗しました',
@@ -150,6 +154,7 @@ const STR = {
     redeemCard: '🎁 Enter a code', redeemDesc: 'Enter a code shared at events or on social media to get RSEED', redeemPh: 'Enter code', redeemBtn: 'Redeem', redeem: 'Code redeem', redeemInvalid: '⚠️ That code isn\'t valid', redeemUsed: 'You already used this code', redeemFull: '🙏 Sorry, the first 100 spots are gone', redeemRemaining: (n: number) => `${n} spots left`, redeemClosed: 'Closed', redeemOk: (n: string) => `🎁 +${n} RSEED received!`,
     shareProfileCard: '🔗 Share your page', shareProfileDesc: 'Show your page to friends or on social media', shareProfileBtn: '🔗 Copy link', profileLinkCopied: '🔗 Link copied!',
     supportCard: '🌱 Support this project', supportDesc: 'If you like it, supporting the dev means a lot (it does not affect your RSEED balance or ranking)', supportBtn: '☕ Support',
+    supportCryptoCard: '🌱 Support with crypto', supportCryptoDesc: 'Sending to the address below really helps development (it does not affect your RSEED balance or ranking)', supportCopyAddr: '📋 Copy address', addrCopied: '📋 Address copied!',
     kujiHead: 'ARIGATOU KUJI', kujiTitle: 'Arigatou Lottery', kujiDesc1: 'Jackpot 1% (100x) / Win 9% (10x)', kujiDesc2: 'Miss 90% (10% back)', betLabel: 'Bet RSEED (0.001-10)',
     balance: (b: string) => `Balance: ${b} RSEED`, drawing: '🎋 Drawing...', draw: '🎋 Draw', bigWin: 'JACKPOT!!!', midWin: 'You win!', miss: 'Miss...', wonAmt: (p: string) => `${p} RSEED won`, again: 'Again',
     nameMin: 'At least 2 characters', nameMax: '16 characters or fewer', nameInvalid: 'Contains invalid characters', nameTaken: 'This name is already taken', nameSaveFail: 'Failed to save',
@@ -1267,6 +1272,18 @@ export default function Home() {
                 style={{ display: 'block', textAlign: 'center', textDecoration: 'none', padding: '11px 0', borderRadius: 12, background: '#3a7d44', color: '#fff', fontWeight: 500, fontSize: 13 }}>
                 {t.supportBtn}
               </a>
+            </div>
+          )}
+          {SUPPORT_CRYPTO.address && (
+            <div style={{ ...W, border: borderGreen, borderRadius: 16, padding: '16px', marginTop: 14 }}>
+              <div style={{ ...textGreen, fontSize: 12, fontWeight: 500, marginBottom: 4 }}>{t.supportCryptoCard}</div>
+              <div style={{ ...textMuted, fontSize: 10, marginBottom: 10 }}>{t.supportCryptoDesc}</div>
+              <div style={{ ...textGreen, fontSize: 11, fontWeight: 500, marginBottom: 4 }}>{SUPPORT_CRYPTO.network}</div>
+              <div style={{ fontFamily: 'monospace', fontSize: 12, color: '#2d4a2d', background: '#f7fbf4', border: '0.5px solid #c8e8bc', borderRadius: 10, padding: '10px 12px', wordBreak: 'break-all', marginBottom: 10 }}>{SUPPORT_CRYPTO.address}</div>
+              <button onClick={() => { navigator.clipboard.writeText(SUPPORT_CRYPTO.address); showToast(t.addrCopied) }}
+                style={{ width: '100%', padding: '11px 0', borderRadius: 12, background: '#3a7d44', color: '#fff', fontWeight: 500, fontSize: 13, border: 'none', cursor: 'pointer' }}>
+                {t.supportCopyAddr}
+              </button>
             </div>
           )}
           <div style={{ ...W, border: borderGreen, borderRadius: 16, padding: '16px', marginTop: 14 }}>
