@@ -692,9 +692,10 @@ export default function Home() {
       if (fishScore < tier.min && newScore >= tier.min && !unlockedStamps.includes(tier.stamp)) { newStamp = tier.stamp; break }
     }
     if (newStamp) {
-      const ns = [...unlockedStamps, newStamp]
-      await supabase.from('users').update({ unlocked_stamps: ns }).eq('id', user.id)
-      setUnlockedStamps(ns)
+      // スタンプ解放はサーバー側RPCで（許可リスト検証つき・改ざん防止）
+      const { data: us } = await supabase.rpc('unlock_stamp', { p_stamp: newStamp })
+      const arr = (us as { unlocked_stamps?: string[] } | null)?.unlocked_stamps
+      setUnlockedStamps(arr ?? [...unlockedStamps, newStamp])
     }
     setFishScore(newScore)
     setLastCatch({ emoji: fish.emoji, score: fish.score, rank: fish.rank, newStamp })
