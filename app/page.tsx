@@ -78,15 +78,10 @@ const clampIssuance = (amount: number, supply: number) => Math.max(Math.min(amou
 
 // 引換コード：ここに「コード: もらえるRSEED」を足すだけで増やせる。
 // 入力は大文字小文字どちらでもOK（内部で大文字に揃えて照合する）。
-const REDEEM_CODES: Record<string, number> = {
-  WELCOME: 1,
-  RSEED2026: 5,
-  // 一時停止中（noteキャンペーン開始時に再開）。戻すには下の1行を有効化する。
-  // 'RITATASEED1000!': 1000, // 特別コード（ritataseed1000!）：1人1回まで1000 RSEED
-}
-// 全ユーザー合計での引換回数の上限（先着順）。ここに無いコードは人数無制限。
+// 引換コードの中身と検証はすべてサーバー側（supabase/01_rpc_functions.sql の redeem_codes テーブル）。
+// ここには「残り◯名」を表示したいコードだけを載せる（コード名は公開キャンペーン名なのでOK）。
 const REDEEM_LIMITS: Record<string, number> = {
-  // 'RITATASEED1000!': 100, // 先着100名まで（ritataseed1000! と一緒に再開する）
+  // 'RITATASEED1000!': 100, // 先着100名（キャンペーン再開時にサーバー側 active=true と一緒に戻す）
 }
 const DISTRIBUTE_THRESHOLD = 10
 
@@ -133,7 +128,7 @@ const STR = {
     sendArigatouTitle: 'SEND ARIGATOU', recipient: '送る相手のユーザー名', amountLabel: '送るありがとうの数（スタミナを消費）',
     costBalance: (c: string, b: string) => `消費スタミナ：${c}　／　残り：${b}`,
     staminaLabel: (s: number, m: number) => `⚡ 感謝スタミナ ${s}/${m}（1時間に1回復）`, notEnoughStamina: '⚡ スタミナが足りないよ。時間で回復するから待っててね',
-    arigatouBonusToast: (r: string) => `💚 ありがとうを送ったよ！ボーナス +${r} RSEED🌟`, arigatouBonus: 'ありがとうボーナス',
+    arigatouBonusToast: (r: string) => `💚 ありがとうを送ったよ！ボーナス +${r} RSEED🌟`, arigatouBonus: 'ありがとうボーナス', selfThanks: '自分にはありがとうを送れないよ🌱',
     nftGallery: 'NFT GALLERY', unlockAt: (t: string) => `${t}で解放`, rankUpUnlock: '🌱 称号を上げてNFTを解放しよう', nftGalleryDesc: 'ありがとうを送るほど称号が上がり、新しいNFTがアンロックされるよ。LEGENDだけのGenesis Seedは限定10枚🌳',
     walletBalance: 'WALLET BALANCE', totalReceived: '受け取り総額', totalSent: '送った総額', fAll: 'すべて', fReceived: 'もらった', fSent: '送った', fMine: 'マイニング', noHistory2: '履歴がないよ',
     profile: 'PROFILE', noName: '名前未設定', arigatouTotal: (n: number) => `ありがとう累計 ${n}回`, statBalance: 'RSEED残高', statArigatou: 'ありがとう数', statNft: 'NFT保有',
@@ -183,7 +178,7 @@ const STR = {
     sendArigatouTitle: 'SEND ARIGATOU', recipient: "Recipient's username", amountLabel: 'Arigatou to send (uses stamina)',
     costBalance: (c: string, b: string) => `Stamina cost: ${c}　/　Left: ${b}`,
     staminaLabel: (s: number, m: number) => `⚡ Gratitude stamina ${s}/${m} (recovers 1/hour)`, notEnoughStamina: '⚡ Not enough stamina. It recovers over time!',
-    arigatouBonusToast: (r: string) => `💚 Arigatou sent! Bonus +${r} RSEED🌟`, arigatouBonus: 'Arigatou bonus',
+    arigatouBonusToast: (r: string) => `💚 Arigatou sent! Bonus +${r} RSEED🌟`, arigatouBonus: 'Arigatou bonus', selfThanks: "You can't send arigatou to yourself 🌱",
     nftGallery: 'NFT GALLERY', unlockAt: (t: string) => `Unlock at ${t}`, rankUpUnlock: '🌱 Rank up to unlock NFTs', nftGalleryDesc: 'The more arigatou you exchange, the higher your rank and the more NFTs unlock. Genesis Seed is LEGEND-only, limited to 10 🌳',
     walletBalance: 'WALLET BALANCE', totalReceived: 'Total received', totalSent: 'Total sent', fAll: 'All', fReceived: 'Received', fSent: 'Sent', fMine: 'Mining', noHistory2: 'No history',
     profile: 'PROFILE', noName: 'No name set', arigatouTotal: (n: number) => `${n} arigatou received`, statBalance: 'Balance', statArigatou: 'Arigatou', statNft: 'NFTs',
@@ -517,29 +512,21 @@ export default function Home() {
 
   const loadUser = async (uid: string) => {
     // 行が無ければ作る（既にあれば何もしない）→ 以降の保存が必ず通るように
-    await supabase.from('users').upsert({ id: uid, rseed: 0, arigatou_count: 0 }, { onConflict: 'id', ignoreDuplicates: true })
-    const { data } = await supabase.from('users').select('rseed, last_mined, arigatou_count, username, avatar, stamina, stamina_updated, mining_buff_until, unlocked_stamps').eq('id', uid).single()
+    // 行の用意・スタミナ回復はすべてサーバー側関数（ensure_user）が行う
+    const { data } = await supabase.rpc('ensure_user')
     if (!data) return
-    setRseed(data.rseed ?? 0)
-    setArigatouCount(data.arigatou_count ?? 0)
-    setUsername(data.username ?? '')
-    setUsernameInput(data.username ?? '')
-    if (data.avatar) setAvatar(data.avatar)
-    setLastMined(data.last_mined)
-    setMiningBuffUntil(data.mining_buff_until ?? null)
-    setUnlockedStamps(data.unlocked_stamps ?? [])
-    // スタミナの時間回復（1時間に+1、上限まで）。回復分があればDBにも反映
-    const baseStamina = data.stamina ?? STAMINA_MAX
-    const updatedAt = data.stamina_updated ? new Date(data.stamina_updated).getTime() : Date.now()
-    const regen = Math.floor((Date.now() - updatedAt) / 3600000) * STAMINA_REGEN_PER_HOUR
-    const newStamina = Math.min(baseStamina + Math.max(regen, 0), STAMINA_MAX)
-    setStamina(newStamina)
-    if (newStamina !== baseStamina) {
-      await supabase.from('users').update({ stamina: newStamina, stamina_updated: new Date().toISOString() }).eq('id', uid)
-    }
-    applyAccumulated(data.last_mined, data.mining_buff_until ?? null)
-    const { data: dd } = await supabase.from('users').select('last_daily').eq('id', uid).maybeSingle()
-    if (dd && 'last_daily' in dd) setLastDaily(dd.last_daily)
+    const d = data as { rseed: number; last_mined: string | null; arigatou_count: number; username: string | null; avatar: string | null; last_daily: string | null; stamina: number; mining_buff_until: string | null; unlocked_stamps: string[] | null }
+    setRseed(d.rseed ?? 0)
+    setArigatouCount(d.arigatou_count ?? 0)
+    setUsername(d.username ?? '')
+    setUsernameInput(d.username ?? '')
+    if (d.avatar) setAvatar(d.avatar)
+    setLastMined(d.last_mined)
+    setMiningBuffUntil(d.mining_buff_until ?? null)
+    setUnlockedStamps(d.unlocked_stamps ?? [])
+    setStamina(d.stamina ?? STAMINA_MAX)
+    setLastDaily(d.last_daily)
+    applyAccumulated(d.last_mined, d.mining_buff_until ?? null)
     const { data: hist } = await supabase.from('history').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(10)
     setHistory(hist ?? [])
   }
@@ -584,35 +571,21 @@ export default function Home() {
   // みんなのプール分配：閾値に達したら「貢献度（もらった数＋送った数）」に応じて傾斜分配。
   // 分配権はプールを条件付きUPDATE（閾値以上のときだけ0にできる）で確保するので、
   // 同時に複数人が開いても二重分配は起きにくい（厳密なアトミック化はRPC移行時に）。
-  const maybeDistributePool = async (uid: string) => {
-    const { data: tre } = await supabase.from('users').select('rseed').eq('id', TREASURY_ID).maybeSingle()
-    const pool = tre?.rseed ?? 0
-    if (pool < DISTRIBUTE_THRESHOLD) return
-    const { data: claimed } = await supabase.from('users').update({ rseed: 0 }).eq('id', TREASURY_ID).gte('rseed', DISTRIBUTE_THRESHOLD).select('id')
-    if (!claimed || claimed.length === 0) return // 他の誰かが分配実行中
-    // 貢献度 = もらったありがとう(arigatou_count) + 送ったありがとう(history)
-    const { data: us } = await supabase.from('users').select('id, rseed, arigatou_count').neq('id', TREASURY_ID)
-    if (!us || us.length === 0) { await supabase.from('users').update({ rseed: pool }).eq('id', TREASURY_ID); return }
-    const { data: sent } = await supabase.from('history').select('user_id, type').in('type', ['arigatou_sent', 'arigatou_bonus'])
-    const sentCount: Record<string, number> = {}
-    for (const r of sent ?? []) sentCount[r.user_id] = (sentCount[r.user_id] ?? 0) + 1
-    const scores = us.map(u => ({ u, score: (u.arigatou_count ?? 0) + (sentCount[u.id] ?? 0) }))
-    const total = scores.reduce((s, x) => s + x.score, 0)
-    if (total <= 0) { await supabase.from('users').update({ rseed: pool }).eq('id', TREASURY_ID); return } // 貢献者ゼロならプールに戻す
-    for (const { u, score } of scores) {
-      if (score <= 0) continue
-      const share = pool * (score / total)
-      await supabase.from('users').update({ rseed: (u.rseed ?? 0) + share }).eq('id', u.id)
-      await supabase.from('history').insert({ user_id: u.id, type: 'pool_share', amount: share })
-      if (u.id === uid) {
+  const maybeDistributePool = async (_uid: string) => {
+    // 閾値チェック・分配・二重防止はすべてサーバー側関数（distribute_pool）が厳密に行う
+    const { data } = await supabase.rpc('distribute_pool')
+    const d = data as { distributed: boolean; my_share?: number } | null
+    if (d?.distributed) {
+      setPoolAmount(0)
+      const share = d.my_share ?? 0
+      if (share > 0) {
         setRseed(r => r + share)
         setFireworks(true)
         playSound('win')
         showToast(t.poolSharedToast(share.toFixed(4)))
       }
+      await loadRanking()
     }
-    setPoolAmount(0)
-    await loadRanking()
   }
 
   // みんなの木：全ユーザーの「もらったありがとう」合計で育つ
@@ -622,7 +595,6 @@ export default function Home() {
   }
 
   const loadPool = async () => {
-    await supabase.from('users').upsert({ id: TREASURY_ID, rseed: 0, arigatou_count: 0, username: '__pool__' }, { onConflict: 'id', ignoreDuplicates: true })
     const { data } = await supabase.from('users').select('rseed').eq('id', TREASURY_ID).maybeSingle()
     setPoolAmount(data?.rseed ?? 0)
   }
@@ -659,20 +631,18 @@ export default function Home() {
     if (!user || accumulatedRseed <= 0 || mining) return
     setMining(true)
     await new Promise(r => setTimeout(r, 1200))
-    const earned = clampIssuance(accumulatedRseed, totalSupply) // 上限を超えて発行しない
-    const newBalance = rseed + earned
-    const now = new Date().toISOString()
-    const { error } = await supabase.from('users').upsert({ id: user.id, rseed: newBalance, last_mined: now }, { onConflict: 'id' })
-    if (!error) {
-      await supabase.from('history').insert({ user_id: user.id, type: 'mine', amount: earned })
-      setRseed(newBalance)
-      setLastMined(now)
-      applyAccumulated(now)
+    // 計算・上限ガード・記録はすべてサーバー側関数（claim_mining）で行う
+    const { data, error } = await supabase.rpc('claim_mining')
+    if (!error && data) {
+      const d = data as { earned: number; balance: number; last_mined: string }
+      setRseed(d.balance)
+      setLastMined(d.last_mined)
+      applyAccumulated(d.last_mined)
       playSound('success')
-      showToast(t.earned(earned.toFixed(3)))
+      showToast(t.earned(d.earned.toFixed(3)))
       await loadRanking(); await loadTotalSupply()
     } else {
-      showToast(t.saveFailed + error.message)
+      showToast(t.saveFailed + (error?.message ?? ''))
     }
     setMining(false)
   }
@@ -680,58 +650,43 @@ export default function Home() {
   const handleClaimDaily = async () => {
     if (!user || !canClaimDaily || claimingDaily) return
     setClaimingDaily(true)
-    const now = new Date().toISOString()
-    const dailyAmt = clampIssuance(DAILY_AMOUNT * issuanceFactor(totalSupply), totalSupply) // 逓減＋上限ガード
-    const newBalance = rseed + dailyAmt
-    const newStamina = Math.min(stamina + DAILY_STAMINA, STAMINA_MAX)
-    const { error } = await supabase.from('users').update({ rseed: newBalance, last_daily: now, stamina: newStamina, stamina_updated: now }).eq('id', user.id)
-    if (!error) {
-      await supabase.from('history').insert({ user_id: user.id, type: 'daily', amount: dailyAmt })
-      setRseed(newBalance)
-      setStamina(newStamina)
-      setLastDaily(now)
+    // 判定・逓減・上限ガード・スタミナ回復はすべてサーバー側関数（claim_daily）で行う
+    const { data, error } = await supabase.rpc('claim_daily')
+    if (!error && data) {
+      const d = data as { amount: number; balance: number; stamina: number; last_daily: string }
+      setRseed(d.balance)
+      setStamina(d.stamina)
+      setLastDaily(d.last_daily)
       setFireworks(true)
       playSound('win')
-      showToast(t.dailyGot(dailyAmt.toFixed(3)))
+      showToast(t.dailyGot(d.amount.toFixed(3)))
       await loadRanking(); await loadTotalSupply()
     } else {
-      showToast(t.saveFailed + error.message)
+      showToast(t.saveFailed + (error?.message ?? ''))
     }
     setClaimingDaily(false)
   }
 
-  // 引換コード：合言葉を入れると未発行プールからRSEEDがもらえる。
-  // 同じコードの二重取りは history（type='redeem' + message=コード）で防ぐ。
+  // 引換コード：判定・二重取り防止・先着上限・上限ガードはすべてサーバー側関数（redeem_code）で行う。
+  // コードの中身もサーバーの中にあり、ブラウザからは見えない。
   const handleRedeem = async () => {
     if (!user || redeeming) return
-    const code = redeemInput.trim().toUpperCase()
+    const code = redeemInput.trim()
     if (!code) return
     setRedeeming(true)
-    const reward = REDEEM_CODES[code]
-    if (!reward) { showToast(t.redeemInvalid); setRedeeming(false); return }
-    // すでに同じコードを引換済みか確認
-    const { data: used } = await supabase.from('history').select('type').eq('user_id', user.id).eq('type', 'redeem').eq('message', code).limit(1)
-    if (used && used.length > 0) { showToast(t.redeemUsed); setRedeeming(false); return }
-    // 先着上限のあるコードは、全ユーザー合計の引換回数をチェック
-    const limit = REDEEM_LIMITS[code]
-    if (limit) {
-      const { count } = await supabase.from('history').select('*', { count: 'exact', head: true }).eq('type', 'redeem').eq('message', code)
-      if ((count ?? 0) >= limit) { showToast(t.redeemFull); setRedeeming(false); return }
+    const { data, error } = await supabase.rpc('redeem_code', { p_code: code })
+    if (error || !data) {
+      const m = error?.message ?? ''
+      showToast(m.includes('INVALID_CODE') ? t.redeemInvalid : m.includes('CODE_USED') ? t.redeemUsed : m.includes('CODE_FULL') ? t.redeemFull : t.saveFailed + m)
+      setRedeeming(false)
+      return
     }
-    // 約束額はそのまま（逓減なし）。ただしハードキャップの残り枠は絶対に超えない
-    const grant = clampIssuance(reward, totalSupply)
-    const newBalance = rseed + grant
-    await supabase.from('users').update({ rseed: newBalance }).eq('id', user.id)
-    const { error: histErr } = await supabase.from('history').insert({ user_id: user.id, type: 'redeem', amount: grant, message: code })
-    if (histErr) {
-      // message列が使えない環境でも残高と履歴は残す
-      await supabase.from('history').insert({ user_id: user.id, type: 'redeem', amount: grant })
-    }
-    setRseed(newBalance)
+    const d = data as { granted: number; balance: number }
+    setRseed(d.balance)
     setRedeemInput('')
     setFireworks(true)
     playSound('win')
-    showToast(t.redeemOk(grant.toFixed(3)))
+    showToast(t.redeemOk(d.granted.toFixed(3)))
     await loadTotalSupply()
     await loadRedeemRemaining()
     setRedeeming(false)
@@ -761,94 +716,66 @@ export default function Home() {
     setLimitRemaining(out)
   }
 
-  // v6.0 スタミナ制：残高は減らない。スタミナを消費し、未発行プールから
-  // 送信者・受信者の双方にボーナス、さらに一定割合を「みんなのプール」へ積立（完全ポジティブサム）
+  // スタミナ制ありがとう：残高増減・スタミナ・プール積立・履歴は
+  // すべてサーバー側関数（send_arigatou）がひとつのトランザクションで行う（改ざん不能・巻き戻りなし）
   const handleSendArigatou = async () => {
     if (!user || !arigatouTarget.trim() || sendingArigatou) return
     setSendingArigatou(true)
-    const { data: target } = await supabase.from('users').select('id, rseed, arigatou_count').eq('username', arigatouTarget.trim()).single()
-    if (!target) { showToast(t.userNotFound); setSendingArigatou(false); return }
-    const n = arigatouAmount
-    if (stamina < n) { showToast(t.notEnoughStamina); setSendingArigatou(false); return }
-    const now = new Date().toISOString()
-    // 供給逓減＋ハードキャップガード：発行合計が残り枠を超えるときは比例で縮める（上限を1枚も超えない）
-    const f = issuanceFactor(totalSupply)
-    const rawTotal = (SEND_REWARD.sender + SEND_REWARD.receiver + SEND_REWARD.pool) * n * f
-    const scale = rawTotal > 0 ? Math.min(Math.max(MAX_SUPPLY - totalSupply, 0) / rawTotal, 1) : 0
-    const senderReward = SEND_REWARD.sender * n * f * scale
-    const receiverReward = SEND_REWARD.receiver * n * f * scale
-    const poolAdd = SEND_REWARD.pool * n * f * scale
-    const newStamina = stamina - n
-    // 送信者：スタミナ消費＋ボーナス付与（残高は減らない）
-    await supabase.from('users').update({ rseed: rseed + senderReward, stamina: newStamina, stamina_updated: now }).eq('id', user.id)
-    // 受信者：ボーナス付与＋ありがとうカウント
-    await supabase.from('users').update({ rseed: target.rseed + receiverReward, arigatou_count: (target.arigatou_count ?? 0) + 1 }).eq('id', target.id)
-    // みんなのプールへ積立
-    const { data: tre } = await supabase.from('users').select('rseed').eq('id', TREASURY_ID).maybeSingle()
-    const newPool = (tre?.rseed ?? 0) + poolAdd
-    await supabase.from('users').upsert({ id: TREASURY_ID, rseed: newPool, arigatou_count: 0 }, { onConflict: 'id' })
-    setPoolAmount(newPool)
-    const msg = arigatouMessage.trim().slice(0, 50)
-    const rows = [
-      { user_id: user.id, type: 'arigatou_bonus', amount: senderReward, message: msg, to_username: arigatouTarget.trim() },
-      { user_id: target.id, type: 'arigatou_received', amount: receiverReward, message: msg, from_username: username },
-    ]
-    const { error: histErr } = await supabase.from('history').insert(rows)
-    if (histErr) {
-      // message / username 列が未作成でも履歴だけは残す
-      await supabase.from('history').insert(rows.map(({ message, from_username, to_username, ...r }) => r))
+    const { data, error } = await supabase.rpc('send_arigatou', {
+      p_target: arigatouTarget.trim(),
+      p_n: arigatouAmount,
+      p_msg: arigatouMessage.trim().slice(0, 50),
+    })
+    if (error || !data) {
+      const m = error?.message ?? ''
+      showToast(m.includes('USER_NOT_FOUND') ? t.userNotFound : m.includes('NOT_ENOUGH_STAMINA') ? t.notEnoughStamina : m.includes('SELF_THANKS') ? t.selfThanks : t.saveFailed + m)
+      setSendingArigatou(false)
+      return
     }
-    setRseed(r => r + senderReward)
-    setStamina(newStamina)
+    const d = data as { sender_reward: number; balance: number; stamina: number }
+    setRseed(d.balance)
+    setStamina(d.stamina)
     setArigatouTarget('')
     setArigatouMessage('')
     playSound('pop')
-    showToast(t.arigatouBonusToast(senderReward.toFixed(3)))
-    await loadTree()
+    showToast(t.arigatouBonusToast(d.sender_reward.toFixed(3)))
+    await loadPool(); await loadTree()
     setSendingArigatou(false)
   }
 
-  // v6.0 ありがとうおみくじ：誰も損しないエンタメ。使ったRSEEDは100%みんなのプールへ。
-  // 大吉=マイニング10倍バフ(24h) / 中吉=限定スタンプ解放 / 小吉=今日のお告げ
+  // ありがとうおみくじ：抽選・プール還元・バフ/スタンプ付与はすべて
+  // サーバー側関数（draw_omikuji）で行う（当たりの偽装は不可能）
   const handleKuji = async () => {
     if (!user || kujiPlaying) return
     if (rseed < KUJI_COST) { showToast(t.kujiNotEnough); return }
     setKujiPlaying(true)
     setKujiResult(null)
-    await new Promise(r => setTimeout(r, 1800))
-    const newBalance = rseed - KUJI_COST
-    // おみくじ料は100%みんなのプールへ（誰も損しない・燃やさない）
-    const { data: tre } = await supabase.from('users').select('rseed').eq('id', TREASURY_ID).maybeSingle()
-    const newPool = (tre?.rseed ?? 0) + KUJI_COST
-    await supabase.from('users').upsert({ id: TREASURY_ID, rseed: newPool, arigatou_count: 0 }, { onConflict: 'id' })
-    setPoolAmount(newPool)
-    const rand = Math.random()
-    if (rand < 0.01) {
-      // 🌟 大吉：聖なる苗木バフ（24時間マイニング10倍）
-      const until = new Date(Date.now() + 24 * 3600000).toISOString()
-      await supabase.from('users').update({ rseed: newBalance, mining_buff_until: until }).eq('id', user.id)
-      setMiningBuffUntil(until)
-      applyAccumulated(lastMined, until)
+    const [{ data, error }] = await Promise.all([
+      supabase.rpc('draw_omikuji'),
+      new Promise(r => setTimeout(r, 1800)), // 演出のドキドキ時間
+    ])
+    if (error || !data) {
+      const m = error?.message ?? ''
+      showToast(m.includes('NOT_ENOUGH_RSEED') ? t.kujiNotEnough : t.saveFailed + m)
+      setKujiPlaying(false)
+      return
+    }
+    const d = data as { kind: 'dai' | 'chu' | 'sho'; stamp?: string; buff_until?: string; balance: number }
+    setRseed(d.balance)
+    setPoolAmount(p => p + KUJI_COST)
+    if (d.kind === 'dai') {
+      setMiningBuffUntil(d.buff_until ?? null)
+      applyAccumulated(lastMined, d.buff_until ?? null)
       setKujiResult({ kind: 'dai' })
       setFireworks(true); playSound('win')
-    } else if (rand < 0.10) {
-      // 🌱 中吉：限定スタンプを1つ解放（未所持からランダム）
-      const remaining = OMIKUJI_STAMPS.filter(s => !unlockedStamps.includes(s))
-      const stamp = remaining.length > 0 ? remaining[Math.floor(Math.random() * remaining.length)] : undefined
-      const newStamps = stamp ? [...unlockedStamps, stamp] : unlockedStamps
-      await supabase.from('users').update({ rseed: newBalance, unlocked_stamps: newStamps }).eq('id', user.id)
-      setUnlockedStamps(newStamps)
-      setKujiResult({ kind: 'chu', stamp })
+    } else if (d.kind === 'chu') {
+      if (d.stamp) setUnlockedStamps(s => (s.includes(d.stamp!) ? s : [...s, d.stamp!]))
+      setKujiResult({ kind: 'chu', stamp: d.stamp })
       playSound('success')
     } else {
-      // 🍵 小吉：今日のお告げ
-      const oracle = t.oracles[Math.floor(Math.random() * t.oracles.length)]
-      await supabase.from('users').update({ rseed: newBalance }).eq('id', user.id)
-      setKujiResult({ kind: 'sho', oracle })
+      setKujiResult({ kind: 'sho', oracle: t.oracles[Math.floor(Math.random() * t.oracles.length)] })
       playSound('pop')
     }
-    await supabase.from('history').insert({ user_id: user.id, type: 'kuji', amount: KUJI_COST })
-    setRseed(newBalance)
     setKujiPlaying(false)
   }
 
