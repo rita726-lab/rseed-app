@@ -20,7 +20,7 @@ type RankUser = {
 }
 
 type HistoryItem = {
-  type: 'mine' | 'arigatou_sent' | 'arigatou_received' | 'daily' | 'redeem' | 'kuji' | 'arigatou_bonus'
+  type: 'mine' | 'arigatou_sent' | 'arigatou_received' | 'daily' | 'redeem' | 'kuji' | 'arigatou_bonus' | 'pool_share'
   amount: number
   created_at: string
   from_username?: string
@@ -162,7 +162,8 @@ const STR = {
     dailyGot: (a: string) => `🎁 デイリーボーナス +${a} RSEED！`, daily: 'デイリーボーナス',
     badgesTitle: '🏅 実績バッジ', badgeLocked: '未獲得',
     totalSupply: '🌍 みんなで育てたRITATASEED', supplyNote: '上限2,000万枚に到達したら新規発行は止まるよ。みんなで少しずつ育てていこう🌱',
-    poolTitle: '🤝 みんなのプール', poolNote: (n: string) => `使われたRSEEDは燃えずにここへ集まるよ。${n}枚たまったら、ありがとうの貢献度に応じてみんなに分配予定🌱`,
+    poolTitle: '🤝 みんなのプール', poolNote: (n: string) => `使われたRSEEDは燃えずにここへ集まるよ。${n}枚たまったら、ありがとうの貢献度に応じてみんなに分配🌱`,
+    poolSharedToast: (n: string) => `🤝 みんなのプールから ${n} RSEED 分配されたよ！`, poolShare: 'プール分配',
     rankByRseed: '💰 RSEED', rankByArigatou: '💚 ありがとう', rankByWeekly: '🔥 今週', weeklyEmpty: '今週はまだありがとうがないよ。最初の一人になろう🌱', thankBtn: '💚 ありがとう', setNameFirst: 'まずは名前を決めよう！', setNameDesc: 'ランキングやありがとうで表示される名前だよ', goSetName: '✏️ 名前を決める',
     shareUnlocked: (n: string) => `🌱 RSEEDで「${n}」NFTを手に入れた！感謝が価値になる経済圏 #RSEED #RITATASEED`,
     shareLocked: (n: string) => `🌱 RSEEDで「${n}」NFTを目指してるよ！感謝が価値になる経済圏 #RSEED #RITATASEED`,
@@ -211,7 +212,8 @@ const STR = {
     dailyGot: (a: string) => `🎁 Daily bonus +${a} RSEED!`, daily: 'Daily bonus',
     badgesTitle: '🏅 Achievements', badgeLocked: 'Locked',
     totalSupply: '🌍 RITATASEED grown together', supplyNote: 'New minting stops once it reaches the 20M cap. Let\'s grow it together 🌱',
-    poolTitle: '🤝 Community Pool', poolNote: (n: string) => `Used RSEED isn't burned — it collects here. At ${n} it will be shared based on gratitude contributions 🌱`,
+    poolTitle: '🤝 Community Pool', poolNote: (n: string) => `Used RSEED isn't burned — it collects here. At ${n} it's shared based on gratitude contributions 🌱`,
+    poolSharedToast: (n: string) => `🤝 You received ${n} RSEED from the community pool!`, poolShare: 'Pool share',
     rankByRseed: '💰 RSEED', rankByArigatou: '💚 Arigatou', rankByWeekly: '🔥 This Week', weeklyEmpty: 'No arigatou yet this week. Be the first 🌱', thankBtn: '💚 Thank', setNameFirst: 'Set your name first!', setNameDesc: 'Your display name in ranking and arigatou', goSetName: '✏️ Set name',
     shareUnlocked: (n: string) => `🌱 I got the "${n}" NFT on RSEED! A gratitude economy where thanks has value. #RSEED #RITATASEED`,
     shareLocked: (n: string) => `🌱 I'm aiming for the "${n}" NFT on RSEED! A gratitude economy where thanks has value. #RSEED #RITATASEED`,
@@ -396,6 +398,7 @@ export default function Home() {
       setUser(u)
       if (u) {
         await loadUser(u.id); await loadRanking(); await loadWeekly(); await loadTotalSupply(); await loadPool(); await loadRedeemRemaining(); await loadTree()
+        await maybeDistributePool(u.id) // プールが閾値に達していたら貢献度に応じて分配
         if (!localStorage.getItem('rseed_tutorial_seen')) setShowTutorial(true)
       }
       setLoading(false)
@@ -576,6 +579,40 @@ export default function Home() {
   const loadTotalSupply = async () => {
     const { data } = await supabase.from('users').select('rseed')
     if (data) setTotalSupply(data.reduce((s, u) => s + (u.rseed ?? 0), 0))
+  }
+
+  // みんなのプール分配：閾値に達したら「貢献度（もらった数＋送った数）」に応じて傾斜分配。
+  // 分配権はプールを条件付きUPDATE（閾値以上のときだけ0にできる）で確保するので、
+  // 同時に複数人が開いても二重分配は起きにくい（厳密なアトミック化はRPC移行時に）。
+  const maybeDistributePool = async (uid: string) => {
+    const { data: tre } = await supabase.from('users').select('rseed').eq('id', TREASURY_ID).maybeSingle()
+    const pool = tre?.rseed ?? 0
+    if (pool < DISTRIBUTE_THRESHOLD) return
+    const { data: claimed } = await supabase.from('users').update({ rseed: 0 }).eq('id', TREASURY_ID).gte('rseed', DISTRIBUTE_THRESHOLD).select('id')
+    if (!claimed || claimed.length === 0) return // 他の誰かが分配実行中
+    // 貢献度 = もらったありがとう(arigatou_count) + 送ったありがとう(history)
+    const { data: us } = await supabase.from('users').select('id, rseed, arigatou_count').neq('id', TREASURY_ID)
+    if (!us || us.length === 0) { await supabase.from('users').update({ rseed: pool }).eq('id', TREASURY_ID); return }
+    const { data: sent } = await supabase.from('history').select('user_id, type').in('type', ['arigatou_sent', 'arigatou_bonus'])
+    const sentCount: Record<string, number> = {}
+    for (const r of sent ?? []) sentCount[r.user_id] = (sentCount[r.user_id] ?? 0) + 1
+    const scores = us.map(u => ({ u, score: (u.arigatou_count ?? 0) + (sentCount[u.id] ?? 0) }))
+    const total = scores.reduce((s, x) => s + x.score, 0)
+    if (total <= 0) { await supabase.from('users').update({ rseed: pool }).eq('id', TREASURY_ID); return } // 貢献者ゼロならプールに戻す
+    for (const { u, score } of scores) {
+      if (score <= 0) continue
+      const share = pool * (score / total)
+      await supabase.from('users').update({ rseed: (u.rseed ?? 0) + share }).eq('id', u.id)
+      await supabase.from('history').insert({ user_id: u.id, type: 'pool_share', amount: share })
+      if (u.id === uid) {
+        setRseed(r => r + share)
+        setFireworks(true)
+        playSound('win')
+        showToast(t.poolSharedToast(share.toFixed(4)))
+      }
+    }
+    setPoolAmount(0)
+    await loadRanking()
   }
 
   // みんなの木：全ユーザーの「もらったありがとう」合計で育つ
@@ -1099,7 +1136,7 @@ export default function Home() {
               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: i < history.length - 1 ? '0.5px solid #e8f4e0' : 'none' }}>
                 <div>
                   <div style={{ ...textPrimary, fontSize: 13 }}>
-                    {h.type === 'mine' ? `⛏️ ${t.mining}` : h.type === 'daily' ? `🎁 ${t.daily}` : h.type === 'redeem' ? `🎁 ${t.redeem}` : h.type === 'kuji' ? `🎋 ${t.kujiHistory}` : h.type === 'arigatou_bonus' ? `💫 ${t.arigatouBonus}` : h.type === 'arigatou_sent' ? `💚 ${t.arigatouSent}` : `🌱 ${t.arigatouReceived}`}
+                    {h.type === 'mine' ? `⛏️ ${t.mining}` : h.type === 'daily' ? `🎁 ${t.daily}` : h.type === 'redeem' ? `🎁 ${t.redeem}` : h.type === 'kuji' ? `🎋 ${t.kujiHistory}` : h.type === 'arigatou_bonus' ? `💫 ${t.arigatouBonus}` : h.type === 'pool_share' ? `🤝 ${t.poolShare}` : h.type === 'arigatou_sent' ? `💚 ${t.arigatouSent}` : `🌱 ${t.arigatouReceived}`}
                   </div>
                   {h.message && <div style={{ ...textGreen, fontSize: 11, marginTop: 1 }}>「{h.message}」</div>}
                   <div style={{ ...textMuted, fontSize: 11 }}>{timeAgo(h.created_at, lang)}</div>
@@ -1278,11 +1315,11 @@ export default function Home() {
             }).map((h, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px', borderBottom: '0.5px solid #f0f7ec' }}>
                 <div style={{ width: 34, height: 34, borderRadius: '50%', background: h.type === 'arigatou_sent' ? '#fff0f0' : '#edf7e8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>
-                  {h.type === 'mine' ? '⛏️' : h.type === 'daily' ? '🎁' : h.type === 'redeem' ? '🎁' : h.type === 'kuji' ? '🎋' : h.type === 'arigatou_bonus' ? '💫' : h.type === 'arigatou_sent' ? '💸' : '💚'}
+                  {h.type === 'mine' ? '⛏️' : h.type === 'daily' ? '🎁' : h.type === 'redeem' ? '🎁' : h.type === 'kuji' ? '🎋' : h.type === 'arigatou_bonus' ? '💫' : h.type === 'pool_share' ? '🤝' : h.type === 'arigatou_sent' ? '💸' : '💚'}
                 </div>
                 <div style={{ flex: 1 }}>
                   <div style={{ ...textPrimary, fontSize: 13, fontWeight: 500 }}>
-                    {h.type === 'mine' ? t.mining : h.type === 'daily' ? t.daily : h.type === 'redeem' ? t.redeem : h.type === 'kuji' ? t.kujiHistory : h.type === 'arigatou_bonus' ? t.arigatouBonus : h.type === 'arigatou_sent' ? t.arigatouSent : t.arigatouReceived}
+                    {h.type === 'mine' ? t.mining : h.type === 'daily' ? t.daily : h.type === 'redeem' ? t.redeem : h.type === 'kuji' ? t.kujiHistory : h.type === 'arigatou_bonus' ? t.arigatouBonus : h.type === 'pool_share' ? t.poolShare : h.type === 'arigatou_sent' ? t.arigatouSent : t.arigatouReceived}
                   </div>
                   {h.message && <div style={{ ...textGreen, fontSize: 11 }}>「{h.message}」</div>}
                   <div style={{ color: '#a0c4a0', fontSize: 10, marginTop: 1 }}>{timeAgo(h.created_at, lang)}</div>
