@@ -70,6 +70,12 @@ const DAILY_AMOUNT = 0.005
 const MAX_SUPPLY = 20_000_000
 const TREASURY_ID = '00000000-0000-0000-0000-000000000000'
 
+// ── 経済の守り（v6.1）──
+// 供給が増えるほど新規発行が遅くなる（総供給が25%進むごとに半減・ビットコイン型逓減）
+const issuanceFactor = (supply: number) => Math.pow(0.5, Math.floor(Math.min(supply / MAX_SUPPLY, 0.9999) / 0.25))
+// どんな発行もハードキャップ2,000万枚を1枚も超えないよう残り枠に収める
+const clampIssuance = (amount: number, supply: number) => Math.max(Math.min(amount, MAX_SUPPLY - supply), 0)
+
 // 引換コード：ここに「コード: もらえるRSEED」を足すだけで増やせる。
 // 入力は大文字小文字どちらでもOK（内部で大文字に揃えて照合する）。
 const REDEEM_CODES: Record<string, number> = {
@@ -156,7 +162,7 @@ const STR = {
     dailyGot: (a: string) => `🎁 デイリーボーナス +${a} RSEED！`, daily: 'デイリーボーナス',
     badgesTitle: '🏅 実績バッジ', badgeLocked: '未獲得',
     totalSupply: '🌍 みんなで育てたRITATASEED', supplyNote: '上限2,000万枚に到達したら新規発行は止まるよ。みんなで少しずつ育てていこう🌱',
-    poolTitle: '🤝 みんなのプール', poolNote: (n: string) => `使われたRSEEDは燃えずにここへ集まるよ。${n}枚たまったら全員に分配🌱`,
+    poolTitle: '🤝 みんなのプール', poolNote: (n: string) => `使われたRSEEDは燃えずにここへ集まるよ。${n}枚たまったら、ありがとうの貢献度に応じてみんなに分配予定🌱`,
     rankByRseed: '💰 RSEED', rankByArigatou: '💚 ありがとう', rankByWeekly: '🔥 今週', weeklyEmpty: '今週はまだありがとうがないよ。最初の一人になろう🌱', thankBtn: '💚 ありがとう', setNameFirst: 'まずは名前を決めよう！', setNameDesc: 'ランキングやありがとうで表示される名前だよ', goSetName: '✏️ 名前を決める',
     shareUnlocked: (n: string) => `🌱 RSEEDで「${n}」NFTを手に入れた！感謝が価値になる経済圏 #RSEED #RITATASEED`,
     shareLocked: (n: string) => `🌱 RSEEDで「${n}」NFTを目指してるよ！感謝が価値になる経済圏 #RSEED #RITATASEED`,
@@ -205,7 +211,7 @@ const STR = {
     dailyGot: (a: string) => `🎁 Daily bonus +${a} RSEED!`, daily: 'Daily bonus',
     badgesTitle: '🏅 Achievements', badgeLocked: 'Locked',
     totalSupply: '🌍 RITATASEED grown together', supplyNote: 'New minting stops once it reaches the 20M cap. Let\'s grow it together 🌱',
-    poolTitle: '🤝 Community Pool', poolNote: (n: string) => `Used RSEED isn't burned — it collects here. At ${n} it's shared with everyone 🌱`,
+    poolTitle: '🤝 Community Pool', poolNote: (n: string) => `Used RSEED isn't burned — it collects here. At ${n} it will be shared based on gratitude contributions 🌱`,
     rankByRseed: '💰 RSEED', rankByArigatou: '💚 Arigatou', rankByWeekly: '🔥 This Week', weeklyEmpty: 'No arigatou yet this week. Be the first 🌱', thankBtn: '💚 Thank', setNameFirst: 'Set your name first!', setNameDesc: 'Your display name in ranking and arigatou', goSetName: '✏️ Set name',
     shareUnlocked: (n: string) => `🌱 I got the "${n}" NFT on RSEED! A gratitude economy where thanks has value. #RSEED #RITATASEED`,
     shareLocked: (n: string) => `🌱 I'm aiming for the "${n}" NFT on RSEED! A gratitude economy where thanks has value. #RSEED #RITATASEED`,
@@ -492,7 +498,7 @@ export default function Home() {
   const buffMultiplier = (buffUntil: string | null) => (buffUntil && new Date(buffUntil).getTime() > Date.now()) ? 10 : 1
 
   const calcAccumulated = (lm: string | null, buffUntil: string | null) => {
-    const mult = buffMultiplier(buffUntil)
+    const mult = buffMultiplier(buffUntil) * issuanceFactor(totalSupply) // バフ×供給逓減
     if (!lm) return { hours: 24, rseed: 0.024 * mult, frac: 1 }
     const diff = Date.now() - new Date(lm).getTime()
     const rawHours = Math.min(diff / 3600000, 24)
@@ -616,7 +622,7 @@ export default function Home() {
     if (!user || accumulatedRseed <= 0 || mining) return
     setMining(true)
     await new Promise(r => setTimeout(r, 1200))
-    const earned = accumulatedRseed
+    const earned = clampIssuance(accumulatedRseed, totalSupply) // 上限を超えて発行しない
     const newBalance = rseed + earned
     const now = new Date().toISOString()
     const { error } = await supabase.from('users').upsert({ id: user.id, rseed: newBalance, last_mined: now }, { onConflict: 'id' })
@@ -638,17 +644,18 @@ export default function Home() {
     if (!user || !canClaimDaily || claimingDaily) return
     setClaimingDaily(true)
     const now = new Date().toISOString()
-    const newBalance = rseed + DAILY_AMOUNT
+    const dailyAmt = clampIssuance(DAILY_AMOUNT * issuanceFactor(totalSupply), totalSupply) // 逓減＋上限ガード
+    const newBalance = rseed + dailyAmt
     const newStamina = Math.min(stamina + DAILY_STAMINA, STAMINA_MAX)
     const { error } = await supabase.from('users').update({ rseed: newBalance, last_daily: now, stamina: newStamina, stamina_updated: now }).eq('id', user.id)
     if (!error) {
-      await supabase.from('history').insert({ user_id: user.id, type: 'daily', amount: DAILY_AMOUNT })
+      await supabase.from('history').insert({ user_id: user.id, type: 'daily', amount: dailyAmt })
       setRseed(newBalance)
       setStamina(newStamina)
       setLastDaily(now)
       setFireworks(true)
       playSound('win')
-      showToast(t.dailyGot(DAILY_AMOUNT.toFixed(3)))
+      showToast(t.dailyGot(dailyAmt.toFixed(3)))
       await loadRanking(); await loadTotalSupply()
     } else {
       showToast(t.saveFailed + error.message)
@@ -674,18 +681,20 @@ export default function Home() {
       const { count } = await supabase.from('history').select('*', { count: 'exact', head: true }).eq('type', 'redeem').eq('message', code)
       if ((count ?? 0) >= limit) { showToast(t.redeemFull); setRedeeming(false); return }
     }
-    const newBalance = rseed + reward
+    // 約束額はそのまま（逓減なし）。ただしハードキャップの残り枠は絶対に超えない
+    const grant = clampIssuance(reward, totalSupply)
+    const newBalance = rseed + grant
     await supabase.from('users').update({ rseed: newBalance }).eq('id', user.id)
-    const { error: histErr } = await supabase.from('history').insert({ user_id: user.id, type: 'redeem', amount: reward, message: code })
+    const { error: histErr } = await supabase.from('history').insert({ user_id: user.id, type: 'redeem', amount: grant, message: code })
     if (histErr) {
       // message列が使えない環境でも残高と履歴は残す
-      await supabase.from('history').insert({ user_id: user.id, type: 'redeem', amount: reward })
+      await supabase.from('history').insert({ user_id: user.id, type: 'redeem', amount: grant })
     }
     setRseed(newBalance)
     setRedeemInput('')
     setFireworks(true)
     playSound('win')
-    showToast(t.redeemOk(reward.toFixed(3)))
+    showToast(t.redeemOk(grant.toFixed(3)))
     await loadTotalSupply()
     await loadRedeemRemaining()
     setRedeeming(false)
@@ -725,9 +734,13 @@ export default function Home() {
     const n = arigatouAmount
     if (stamina < n) { showToast(t.notEnoughStamina); setSendingArigatou(false); return }
     const now = new Date().toISOString()
-    const senderReward = SEND_REWARD.sender * n
-    const receiverReward = SEND_REWARD.receiver * n
-    const poolAdd = SEND_REWARD.pool * n
+    // 供給逓減＋ハードキャップガード：発行合計が残り枠を超えるときは比例で縮める（上限を1枚も超えない）
+    const f = issuanceFactor(totalSupply)
+    const rawTotal = (SEND_REWARD.sender + SEND_REWARD.receiver + SEND_REWARD.pool) * n * f
+    const scale = rawTotal > 0 ? Math.min(Math.max(MAX_SUPPLY - totalSupply, 0) / rawTotal, 1) : 0
+    const senderReward = SEND_REWARD.sender * n * f * scale
+    const receiverReward = SEND_REWARD.receiver * n * f * scale
+    const poolAdd = SEND_REWARD.pool * n * f * scale
     const newStamina = stamina - n
     // 送信者：スタミナ消費＋ボーナス付与（残高は減らない）
     await supabase.from('users').update({ rseed: rseed + senderReward, stamina: newStamina, stamina_updated: now }).eq('id', user.id)
