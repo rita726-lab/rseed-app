@@ -8,7 +8,7 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 )
 
-type Tab = 'home' | 'ranking' | 'arigatou' | 'nft' | 'profile' | 'wallet' | 'kuji' | 'tree'
+type Tab = 'home' | 'ranking' | 'arigatou' | 'nft' | 'profile' | 'wallet' | 'kuji' | 'tree' | 'fishing'
 
 type RankUser = {
   id: string
@@ -48,6 +48,49 @@ const SEND_REWARD = { receiver: 0.005, sender: 0.002, pool: 0.003 } // 1あり�
 // ── v6.0 ありがとうおみくじ ──
 const KUJI_COST = 0.01 // 1回のおみくじ料（100%みんなのプールへ）
 const OMIKUJI_STAMPS = ['🌟', '🍀', '🌈', '💎', '🔥', '🎐'] // 中吉で解放される限定スタンプ
+// ── 🎣 釣りゲー ──
+// weight=出やすさ（大きいほどよく出る）, score=スコア, rank=レア度ラベル
+const FISH: { emoji: string; name: { ja: string; en: string }; weight: number; score: number; rank: 1 | 2 | 3 | 4 | 5 }[] = [
+  { emoji: '🥾', name: { ja: 'ながぐつ', en: 'Old boot' }, weight: 10, score: 0, rank: 1 },
+  { emoji: '🗑️', name: { ja: 'ゴミ', en: 'Trash' }, weight: 8, score: 0, rank: 1 },
+  { emoji: '🐟', name: { ja: 'いわし', en: 'Sardine' }, weight: 20, score: 10, rank: 1 },
+  { emoji: '🐠', name: { ja: 'ねったい魚', en: 'Tropical fish' }, weight: 18, score: 15, rank: 1 },
+  { emoji: '🦐', name: { ja: 'えび', en: 'Shrimp' }, weight: 16, score: 20, rank: 1 },
+  { emoji: '🐡', name: { ja: 'ふぐ', en: 'Pufferfish' }, weight: 12, score: 25, rank: 2 },
+  { emoji: '🦑', name: { ja: 'いか', en: 'Squid' }, weight: 11, score: 30, rank: 2 },
+  { emoji: '🦀', name: { ja: 'かに', en: 'Crab' }, weight: 9, score: 40, rank: 2 },
+  { emoji: '🐢', name: { ja: 'かめ', en: 'Turtle' }, weight: 7, score: 50, rank: 3 },
+  { emoji: '🦞', name: { ja: 'ロブスター', en: 'Lobster' }, weight: 6, score: 55, rank: 3 },
+  { emoji: '🐙', name: { ja: 'たこ', en: 'Octopus' }, weight: 5, score: 70, rank: 3 },
+  { emoji: '🦭', name: { ja: 'あざらし', en: 'Seal' }, weight: 4, score: 90, rank: 3 },
+  { emoji: '🐬', name: { ja: 'いるか', en: 'Dolphin' }, weight: 3, score: 120, rank: 4 },
+  { emoji: '🦈', name: { ja: 'さめ', en: 'Shark' }, weight: 2, score: 180, rank: 4 },
+  { emoji: '🐉', name: { ja: '竜の落とし子', en: 'Sea dragon' }, weight: 1.5, score: 220, rank: 4 },
+  { emoji: '🐋', name: { ja: 'くじら', en: 'Whale' }, weight: 1.2, score: 250, rank: 4 },
+  { emoji: '🧜‍♀️', name: { ja: 'にんぎょ', en: 'Mermaid' }, weight: 0.5, score: 500, rank: 5 },
+  { emoji: '🌟', name: { ja: '金の魚', en: 'Golden fish' }, weight: 0.2, score: 1000, rank: 5 },
+]
+const FISH_STAMP_TIERS = [ // 累計スコアの節目で解放される釣り限定スタンプ
+  { min: 500, stamp: '🎣' }, { min: 2000, stamp: '🐟' }, { min: 5000, stamp: '🌊' },
+  { min: 15000, stamp: '🐚' }, { min: 50000, stamp: '🧜‍♀️' },
+]
+const RANK_LABEL: Record<number, { ja: string; en: string; color: string }> = {
+  1: { ja: 'ふつう', en: 'Common', color: '#8ab88a' },
+  2: { ja: 'ちょい珍', en: 'Uncommon', color: '#3a7d44' },
+  3: { ja: '珍', en: 'Rare', color: '#2f80c8' },
+  4: { ja: '激レア', en: 'Epic', color: '#9b59b6' },
+  5: { ja: '伝説', en: 'Legendary', color: '#e2a33a' },
+}
+// タイミング精度(0〜1)に応じてレア寄りに抽選（良いほど珍しい魚が出やすい）
+function pickFish(accuracy: number) {
+  const bias = 0.5 + accuracy * 2.5 // 精度が高いほどレア魚のweightを底上げ
+  const pool = FISH.map(f => ({ f, w: f.weight * (f.rank >= 3 ? bias : 1) }))
+  const total = pool.reduce((s, x) => s + x.w, 0)
+  let r = Math.random() * total
+  for (const x of pool) { r -= x.w; if (r <= 0) return x.f }
+  return FISH[2]
+}
+
 // ── v6.0 みんなの木 ──
 const TREE_STAGES = [
   { min: 0, emoji: '🌰', ja: 'たね', en: 'Seed' },
@@ -146,7 +189,11 @@ const STR = {
     nameMin: '2文字以上にしてね', nameMax: '16文字以内にしてね', nameInvalid: '使えない文字が含まれてるよ', nameTaken: 'この名前はもう使われてるよ', nameSaveFail: '保存に失敗しました',
     nameSaved: '✨ 名前を保存したよ！', earned: (a: string) => `🌱 +${a} RSEED 獲得！`, saveFailed: '⚠️ 保存に失敗：', userNotFound: 'ユーザーが見つかりません', notEnough: 'RSEEDが足りません', arigatouToast: '💚 ありがとうを送ったよ！',
     kujiRange: '0.001〜10 RSEEDで入力してね', kujiNotEnough: 'RSEEDが足りない！', titleUp: (t: string) => `🎉 称号アップ！「${t}」になったよ`, avatarSaved: '✨ アバターを変更したよ！',
-    navHome: 'ホーム', navRank: 'ランク', navKuji: 'おみくじ', navNft: 'NFT', navProfile: 'プロフィール', navTree: '木',
+    navHome: 'ホーム', navRank: 'ランク', navKuji: 'おみくじ', navNft: 'NFT', navProfile: 'プロフィール', navTree: '木', navFishing: '釣り',
+    fishHead: 'FISHING', fishTitle: '🎣 ありがとう釣り', fishDesc: '🎣を投げて、「！」が出た瞬間にタップ！タイミングが良いほどレアが釣れるよ。集めて図鑑コンプ📖',
+    fishCast: '🎣 竿を投げる', fishWaiting: '…あたりを待つ…', fishNow: '🐟 今だ！タップ！', fishScoreLabel: (n: number) => `累計スコア ${n}`,
+    fishGot: (n: string, s: number) => `${n} を釣った！ +${s}点`, fishMiss: '逃げられた…💨 もう一回！', fishTooEarly: '早すぎ！💨 逃げられた', fishGotNothing: '何も釣れなかった…🌊',
+    fishBook: '📖 釣り図鑑', fishBookProgress: (a: number, b: number) => `コレクション ${a}/${b}`, fishNewStamp: (s: string) => `🏅 釣り限定スタンプ「${s}」を解放！`, fishPlaying: '釣り中...',
     treeHead: 'MINNA NO KI', treeTitle: 'みんなの木', treeDesc: 'みんなが「ありがとう」を送り合うほど、この木は育つよ。奪い合わずに、育て合おう🌱',
     treeTotal: (n: number) => `みんなのありがとう合計 ${n}回`, treeYours: (n: number) => `きみが受け取ったありがとう：${n}回`,
     treeNext: (n: number, s: string) => `つぎの「${s}」まで あと${n}回`, treeMax: '🎉 でんせつの大樹に到達！みんなありがとう！',
@@ -196,7 +243,11 @@ const STR = {
     nameMin: 'At least 2 characters', nameMax: '16 characters or fewer', nameInvalid: 'Contains invalid characters', nameTaken: 'This name is already taken', nameSaveFail: 'Failed to save',
     nameSaved: '✨ Name saved!', earned: (a: string) => `🌱 +${a} RSEED earned!`, saveFailed: '⚠️ Save failed: ', userNotFound: 'User not found', notEnough: 'Not enough RSEED', arigatouToast: '💚 Arigatou sent!',
     kujiRange: 'Enter between 0.001 and 10 RSEED', kujiNotEnough: 'Not enough RSEED!', titleUp: (t: string) => `🎉 Rank up! You're now ${t}`, avatarSaved: '✨ Avatar updated!',
-    navHome: 'Home', navRank: 'Rank', navKuji: 'Omikuji', navNft: 'NFT', navProfile: 'Profile', navTree: 'Tree',
+    navHome: 'Home', navRank: 'Rank', navKuji: 'Omikuji', navNft: 'NFT', navProfile: 'Profile', navTree: 'Tree', navFishing: 'Fishing',
+    fishHead: 'FISHING', fishTitle: '🎣 Arigatou Fishing', fishDesc: 'Cast your line, then tap the moment "!" appears! Better timing catches rarer fish. Collect them all 📖',
+    fishCast: '🎣 Cast', fishWaiting: '…waiting for a bite…', fishNow: '🐟 Now! Tap!', fishScoreLabel: (n: number) => `Total score ${n}`,
+    fishGot: (n: string, s: number) => `Caught ${n}! +${s}`, fishMiss: 'It got away…💨 Try again!', fishTooEarly: 'Too early!💨 It escaped', fishGotNothing: 'Caught nothing…🌊',
+    fishBook: '📖 Fish Book', fishBookProgress: (a: number, b: number) => `Collection ${a}/${b}`, fishNewStamp: (s: string) => `🏅 Fishing stamp "${s}" unlocked!`, fishPlaying: 'Fishing...',
     treeHead: 'COMMUNITY TREE', treeTitle: 'Our Tree', treeDesc: 'The more we send arigatou to each other, the bigger this tree grows. Grow together, not apart 🌱',
     treeTotal: (n: number) => `Total arigatou: ${n}`, treeYours: (n: number) => `Arigatou you received: ${n}`,
     treeNext: (n: number, s: string) => `${n} more to reach "${s}"`, treeMax: '🎉 The Legendary Tree! Thank you everyone!',
@@ -371,6 +422,13 @@ export default function Home() {
   const [miningBuffUntil, setMiningBuffUntil] = useState<string | null>(null)
   const [unlockedStamps, setUnlockedStamps] = useState<string[]>([])
   const [treeTotal, setTreeTotal] = useState(0)
+  // 🎣 釣りゲー
+  const [fishCaught, setFishCaught] = useState<Record<string, number>>({})
+  const [fishScore, setFishScore] = useState(0) // 累計スコア（この端末セッション内・スタンプ解放判定用）
+  const [castState, setCastState] = useState<'idle' | 'casting' | 'bite' | 'result'>('idle')
+  const [lastCatch, setLastCatch] = useState<null | { emoji: string; score: number; rank: number; newStamp?: string }>(null)
+  const biteTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const biteAt = useRef(0)
   const [username, setUsername] = useState('')
   const [usernameInput, setUsernameInput] = useState('')
   const [savingName, setSavingName] = useState(false)
@@ -516,6 +574,11 @@ export default function Home() {
     const { data } = await supabase.rpc('ensure_user')
     if (!data) return
     const d = data as { rseed: number; last_mined: string | null; arigatou_count: number; username: string | null; avatar: string | null; last_daily: string | null; stamina: number; mining_buff_until: string | null; unlocked_stamps: string[] | null }
+    // 釣り図鑑は別途読む（fish_caught列はselect許可済み）
+    const { data: fcRow } = await supabase.from('users').select('fish_caught').eq('id', uid).maybeSingle()
+    const fc = (fcRow?.fish_caught ?? {}) as Record<string, number>
+    setFishCaught(fc)
+    setFishScore(Object.entries(fc).reduce((s, [emoji, n]) => s + (FISH.find(f => f.emoji === emoji)?.score ?? 0) * (n as number), 0))
     setRseed(d.rseed ?? 0)
     setArigatouCount(d.arigatou_count ?? 0)
     setUsername(d.username ?? '')
@@ -586,6 +649,56 @@ export default function Home() {
       }
       await loadRanking()
     }
+  }
+
+  // 🎣 竿を投げる → ランダムな時間後に「あたり(!)」が来る
+  const castLine = () => {
+    if (castState !== 'idle') return
+    setLastCatch(null)
+    setCastState('casting')
+    const wait = 900 + Math.random() * 2600 // 0.9〜3.5秒後にあたり
+    biteTimer.current = setTimeout(() => {
+      setCastState('bite')
+      biteAt.current = Date.now()
+      // 1.1秒以内にタップしないと逃げられる
+      biteTimer.current = setTimeout(() => {
+        setCastState(s => { if (s === 'bite') { showToast(t.fishMiss); playSound('pop'); return 'idle' } return s })
+      }, 1100)
+    }, wait)
+  }
+
+  // 画面タップ：あたり中なら釣り上げ、待ち中なら早すぎでミス
+  const hookFish = async () => {
+    if (castState === 'casting') { // 早すぎ
+      if (biteTimer.current) clearTimeout(biteTimer.current)
+      setCastState('idle'); showToast(t.fishTooEarly); playSound('pop'); return
+    }
+    if (castState !== 'bite' || !user) return
+    if (biteTimer.current) clearTimeout(biteTimer.current)
+    const reaction = Date.now() - biteAt.current // 反応時間(ms)。速いほど高精度
+    const accuracy = Math.max(0, 1 - reaction / 1100) // 0〜1
+    const fish = pickFish(accuracy)
+    setCastState('result')
+    playSound(fish.rank >= 4 ? 'win' : fish.rank >= 3 ? 'success' : 'pop')
+    if (fish.rank >= 4) setFireworks(true)
+    // 図鑑にサーバー側で記録（スコア範囲チェック付き＝改ざん防止）
+    await supabase.rpc('record_catch', { p_fish: fish.emoji, p_score: fish.score })
+    const newCaught = { ...fishCaught, [fish.emoji]: (fishCaught[fish.emoji] ?? 0) + 1 }
+    setFishCaught(newCaught)
+    const newScore = fishScore + fish.score
+    // スタンプ解放判定（節目を跨いだら）
+    let newStamp: string | undefined
+    for (const tier of FISH_STAMP_TIERS) {
+      if (fishScore < tier.min && newScore >= tier.min && !unlockedStamps.includes(tier.stamp)) { newStamp = tier.stamp; break }
+    }
+    if (newStamp) {
+      const ns = [...unlockedStamps, newStamp]
+      await supabase.from('users').update({ unlocked_stamps: ns }).eq('id', user.id)
+      setUnlockedStamps(ns)
+    }
+    setFishScore(newScore)
+    setLastCatch({ emoji: fish.emoji, score: fish.score, rank: fish.rank, newStamp })
+    showToast(fish.score > 0 ? t.fishGot(fish.emoji, fish.score) : t.fishGotNothing)
   }
 
   // みんなの木：全ユーザーの「もらったありがとう」合計で育つ
@@ -1502,11 +1615,68 @@ export default function Home() {
         )
       })()}
 
+      {tab === 'fishing' && (() => {
+        const caughtKinds = FISH.filter(f => (fishCaught[f.emoji] ?? 0) > 0).length
+        const water = castState === 'bite' ? '#bfe3f5' : '#d6eef8'
+        return (
+          <div style={{ padding: '24px 16px' }}>
+            <div style={{ ...textMuted, fontSize: 10, letterSpacing: 1.5, marginBottom: 8, fontWeight: 500 }}>{t.fishHead}</div>
+            <div style={{ ...textPrimary, fontSize: 15, fontWeight: 500, marginBottom: 2 }}>{t.fishTitle}</div>
+            <div style={{ ...textMuted, fontSize: 11, lineHeight: 1.6, marginBottom: 12 }}>{t.fishDesc}</div>
+            <div style={{ ...textGreen, fontSize: 12, fontWeight: 500, marginBottom: 10 }}>🏆 {t.fishScoreLabel(fishScore)}</div>
+
+            {/* 水面（タップエリア） */}
+            <div onClick={hookFish}
+              style={{ background: `linear-gradient(180deg, #eaf7ff, ${water})`, borderRadius: 20, height: 220, position: 'relative', overflow: 'hidden', cursor: castState === 'idle' ? 'default' : 'pointer', border: '0.5px solid #bfe3f5', transition: 'background 0.3s', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {castState === 'idle' && !lastCatch && <div style={{ fontSize: 56, opacity: 0.5 }}>🌊</div>}
+              {castState === 'casting' && (<div style={{ textAlign: 'center' }}><div style={{ fontSize: 44 }}>🎣</div><div style={{ color: '#4a7a95', fontSize: 12, marginTop: 8 }}>{t.fishWaiting}</div></div>)}
+              {castState === 'bite' && (<div style={{ textAlign: 'center', animation: 'pulse 0.5s infinite' }}><div style={{ fontSize: 60 }}>❗️</div><div style={{ color: '#2f80c8', fontSize: 15, fontWeight: 700, marginTop: 4 }}>{t.fishNow}</div></div>)}
+              {castState === 'result' && lastCatch && (
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: 72 }}>{lastCatch.emoji}</div>
+                  <div style={{ color: RANK_LABEL[lastCatch.rank].color, fontSize: 13, fontWeight: 700, marginTop: 4 }}>
+                    {lang === 'ja' ? RANK_LABEL[lastCatch.rank].ja : RANK_LABEL[lastCatch.rank].en}
+                    {lastCatch.score > 0 ? ` ・ +${lastCatch.score}` : ''}
+                  </div>
+                  {lastCatch.newStamp && <div style={{ color: '#e2a33a', fontSize: 12, fontWeight: 600, marginTop: 6 }}>{t.fishNewStamp(lastCatch.newStamp)}</div>}
+                </div>
+              )}
+            </div>
+
+            <button onClick={() => { if (castState === 'result') setCastState('idle'); castLine() }} disabled={castState === 'casting' || castState === 'bite'}
+              style={{ width: '100%', padding: '15px 0', borderRadius: 30, marginTop: 14, background: (castState === 'casting' || castState === 'bite') ? '#c8e8bc' : '#3a7d44', color: '#fff', fontWeight: 500, fontSize: 15, border: 'none', cursor: (castState === 'casting' || castState === 'bite') ? 'default' : 'pointer' }}>
+              {castState === 'casting' || castState === 'bite' ? t.fishPlaying : t.fishCast}
+            </button>
+
+            {/* 📖 図鑑 */}
+            <div style={{ ...W, border: borderGreen, borderRadius: 16, padding: '14px 16px', marginTop: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <div style={{ ...textGreen, fontSize: 13, fontWeight: 500 }}>{t.fishBook}</div>
+                <div style={{ ...textMuted, fontSize: 11 }}>{t.fishBookProgress(caughtKinds, FISH.length)}</div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
+                {FISH.map(f => {
+                  const n = fishCaught[f.emoji] ?? 0
+                  return (
+                    <div key={f.emoji} title={lang === 'ja' ? f.name.ja : f.name.en}
+                      style={{ aspectRatio: '1', borderRadius: 10, background: n > 0 ? '#f7fbf4' : '#eef2ee', border: n > 0 ? `1px solid ${RANK_LABEL[f.rank].color}55` : '0.5px solid #e0e8e0', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+                      <div style={{ fontSize: 22, filter: n > 0 ? 'none' : 'grayscale(1) opacity(0.25)' }}>{n > 0 ? f.emoji : '❔'}</div>
+                      {n > 1 && <div style={{ position: 'absolute', bottom: 2, right: 4, fontSize: 9, color: '#8ab88a', fontWeight: 600 }}>×{n}</div>}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
+
       <div style={{ position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 420, ...W, borderTop: '0.5px solid #e0f0d8', padding: '10px 0 20px', display: 'flex', justifyContent: 'space-around', zIndex: 50 }}>
         {([
           { id: 'home', icon: '🏠', label: t.navHome },
           { id: 'wallet', icon: '👛', label: t.navWallet },
           { id: 'tree', icon: '🌳', label: t.navTree },
+          { id: 'fishing', icon: '🎣', label: t.navFishing },
           { id: 'kuji', icon: '🎋', label: t.navKuji },
           { id: 'ranking', icon: '🏆', label: t.navRank },
           { id: 'nft', icon: '🖼️', label: t.navNft },
