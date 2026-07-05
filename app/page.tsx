@@ -486,7 +486,7 @@ export default function Home() {
   const handlePickAvatar = async (emoji: string) => {
     if (!user) return
     setAvatar(emoji)
-    const { error } = await supabase.from('users').upsert({ id: user.id, avatar: emoji }, { onConflict: 'id' })
+    const { error } = await supabase.from('users').update({ avatar: emoji }).eq('id', user.id)
     if (error) { showToast(t.saveFailed + error.message); return }
     showToast(t.avatarSaved)
     await loadRanking()
