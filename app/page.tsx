@@ -20,7 +20,7 @@ type RankUser = {
 }
 
 type HistoryItem = {
-  type: 'mine' | 'arigatou_sent' | 'arigatou_received' | 'daily' | 'redeem' | 'kuji' | 'arigatou_bonus' | 'pool_share'
+  type: 'mine' | 'arigatou_sent' | 'arigatou_received' | 'daily' | 'redeem' | 'kuji' | 'arigatou_bonus' | 'pool_share' | 'catch'
   amount: number
   created_at: string
   from_username?: string
@@ -194,6 +194,7 @@ const STR = {
     fishCast: '🎣 竿を投げる', fishWaiting: '…あたりを待つ…', fishNow: '🐟 今だ！タップ！', fishScoreLabel: (n: number) => `累計スコア ${n}`,
     fishGot: (n: string, s: number) => `${n} を釣った！ +${s}点`, fishMiss: '逃げられた…💨 もう一回！', fishTooEarly: '早すぎ！💨 逃げられた', fishGotNothing: '何も釣れなかった…🌊',
     fishBook: '📖 釣り図鑑', fishBookProgress: (a: number, b: number) => `コレクション ${a}/${b}`, fishNewStamp: (s: string) => `🏅 釣り限定スタンプ「${s}」を解放！`, fishPlaying: '釣り中...',
+    fishTourney: '🏆 今週の釣り大会', fishTourneyDesc: '直近7日間の釣りスコアで競争！毎週入れ替わるよ', fishTourneyEmpty: 'まだ今週の記録がないよ。最初の一匹を釣ろう🎣', ptsUnit: '点',
     treeHead: 'MINNA NO KI', treeTitle: 'みんなの木', treeDesc: 'みんなが「ありがとう」を送り合うほど、この木は育つよ。奪い合わずに、育て合おう🌱',
     treeTotal: (n: number) => `みんなのありがとう合計 ${n}回`, treeYours: (n: number) => `きみが受け取ったありがとう：${n}回`,
     treeNext: (n: number, s: string) => `つぎの「${s}」まで あと${n}回`, treeMax: '🎉 でんせつの大樹に到達！みんなありがとう！',
@@ -248,6 +249,7 @@ const STR = {
     fishCast: '🎣 Cast', fishWaiting: '…waiting for a bite…', fishNow: '🐟 Now! Tap!', fishScoreLabel: (n: number) => `Total score ${n}`,
     fishGot: (n: string, s: number) => `Caught ${n}! +${s}`, fishMiss: 'It got away…💨 Try again!', fishTooEarly: 'Too early!💨 It escaped', fishGotNothing: 'Caught nothing…🌊',
     fishBook: '📖 Fish Book', fishBookProgress: (a: number, b: number) => `Collection ${a}/${b}`, fishNewStamp: (s: string) => `🏅 Fishing stamp "${s}" unlocked!`, fishPlaying: 'Fishing...',
+    fishTourney: '🏆 Weekly Fishing Cup', fishTourneyDesc: 'Compete with your last-7-days fishing score! Resets weekly', fishTourneyEmpty: 'No records this week yet. Catch the first one 🎣', ptsUnit: 'pts',
     treeHead: 'COMMUNITY TREE', treeTitle: 'Our Tree', treeDesc: 'The more we send arigatou to each other, the bigger this tree grows. Grow together, not apart 🌱',
     treeTotal: (n: number) => `Total arigatou: ${n}`, treeYours: (n: number) => `Arigatou you received: ${n}`,
     treeNext: (n: number, s: string) => `${n} more to reach "${s}"`, treeMax: '🎉 The Legendary Tree! Thank you everyone!',
@@ -429,6 +431,7 @@ export default function Home() {
   const [lastCatch, setLastCatch] = useState<null | { emoji: string; score: number; rank: number; newStamp?: string }>(null)
   const biteTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const biteAt = useRef(0)
+  const [fishRanking, setFishRanking] = useState<{ id: string; username: string | null; avatar: string | null; score: number }[]>([])
   const [username, setUsername] = useState('')
   const [usernameInput, setUsernameInput] = useState('')
   const [savingName, setSavingName] = useState(false)
@@ -451,6 +454,7 @@ export default function Home() {
       setUser(u)
       if (u) {
         await loadUser(u.id); await loadRanking(); await loadWeekly(); await loadTotalSupply(); await loadPool(); await loadRedeemRemaining(); await loadTree()
+        await loadFishRanking()
         await maybeDistributePool(u.id) // プールが閾値に達していたら貢献度に応じて分配
         if (!localStorage.getItem('rseed_tutorial_seen')) setShowTutorial(true)
       }
@@ -590,7 +594,7 @@ export default function Home() {
     setStamina(d.stamina ?? STAMINA_MAX)
     setLastDaily(d.last_daily)
     applyAccumulated(d.last_mined, d.mining_buff_until ?? null)
-    const { data: hist } = await supabase.from('history').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(10)
+    const { data: hist } = await supabase.from('history').select('*').eq('user_id', uid).neq('type', 'catch').order('created_at', { ascending: false }).limit(10)
     setHistory(hist ?? [])
   }
 
@@ -700,6 +704,22 @@ export default function Home() {
     setFishScore(newScore)
     setLastCatch({ emoji: fish.emoji, score: fish.score, rank: fish.rank, newStamp })
     showToast(fish.score > 0 ? t.fishGot(fish.emoji, fish.score) : t.fishGotNothing)
+    if (fish.score > 0) loadFishRanking() // 大会順位を更新（裏で）
+  }
+
+  // 🎣 釣り大会：直近7日の釣りスコア合計でランキング（毎週入れ替わる）
+  const loadFishRanking = async () => {
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+    const { data: rows } = await supabase.from('history').select('user_id, amount').eq('type', 'catch').gte('created_at', since)
+    if (!rows) { setFishRanking([]); return }
+    const sum: Record<string, number> = {}
+    for (const r of rows) sum[r.user_id] = (sum[r.user_id] ?? 0) + (r.amount ?? 0)
+    const ids = Object.keys(sum).filter(id => id !== TREASURY_ID)
+    if (ids.length === 0) { setFishRanking([]); return }
+    const { data: us } = await supabase.from('users').select('id, username, avatar').in('id', ids)
+    const list = (us ?? []).map(u => ({ ...u, score: sum[u.id] ?? 0 }))
+    list.sort((a, b) => b.score - a.score)
+    setFishRanking(list.slice(0, 10))
   }
 
   // みんなの木：全ユーザーの「もらったありがとう」合計で育つ
@@ -1667,6 +1687,25 @@ export default function Home() {
                   )
                 })}
               </div>
+            </div>
+
+            {/* 🏆 今週の釣り大会 */}
+            <div style={{ ...W, border: borderGreen, borderRadius: 16, padding: '14px 16px', marginTop: 14 }}>
+              <div style={{ ...textGreen, fontSize: 13, fontWeight: 500 }}>{t.fishTourney}</div>
+              <div style={{ ...textMuted, fontSize: 10, marginBottom: 10 }}>{t.fishTourneyDesc}</div>
+              {fishRanking.length === 0 ? (
+                <div style={{ ...textMuted, fontSize: 12, textAlign: 'center', padding: '14px 0' }}>{t.fishTourneyEmpty}</div>
+              ) : fishRanking.map((u, i) => {
+                const isMe = u.id === user.id
+                return (
+                  <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 8px', margin: isMe ? '2px -8px' : '2px 0', borderRadius: isMe ? 10 : 0, background: isMe ? '#edf7e8' : 'transparent', borderBottom: '0.5px solid #eef4ea' }}>
+                    <div style={{ color: i < 3 ? '#f0a830' : '#b8dda8', fontSize: i < 3 ? 15 : 12, width: 20, textAlign: 'center', fontWeight: 600 }}>{i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</div>
+                    <div style={{ width: 26, height: 26, borderRadius: '50%', background: '#edf7e8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: u.avatar ? 15 : 10, ...textGreen }}>{u.avatar || (u.username ?? 'U').slice(0, 2).toUpperCase()}</div>
+                    <div style={{ flex: 1, ...textPrimary, fontSize: 13 }}>{u.username ?? t.anon}</div>
+                    <div style={{ ...textGreen, fontSize: 13, fontFamily: 'monospace', fontWeight: 600 }}>🎣 {u.score}{t.ptsUnit}</div>
+                  </div>
+                )
+              })}
             </div>
           </div>
         )
