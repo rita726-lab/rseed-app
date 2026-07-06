@@ -113,6 +113,34 @@ function pickFish(accuracy: number) {
 }
 
 // ── v6.0 みんなの木 ──
+// ── 🏡 マイガーデン ──
+// 背景は「もらったありがとう数」で自動成長。飾りは手動配置（解放条件はサーバー側 set_garden と同一）
+const GARDEN_SLOTS = 12 // 3x4グリッド
+const GARDEN_STAGES = [
+  { min: 0, bg: ['#eee4d0', '#dcc9a4'], deco: [] as string[], ja: 'つちの庭', en: 'Bare soil' },
+  { min: 3, bg: ['#eaeccc', '#cfd9a8'], deco: ['🌱'], ja: 'めばえの庭', en: 'Sprouting garden' },
+  { min: 10, bg: ['#e0f0c8', '#b8dda8'], deco: ['🌱', '🌿'], ja: 'くさはらの庭', en: 'Grassy garden' },
+  { min: 30, bg: ['#d8f0c0', '#a8d898'], deco: ['🌿', '🌼'], ja: 'はなさく庭', en: 'Blooming garden' },
+  { min: 80, bg: ['#d0eec0', '#98d0a0'], deco: ['🌼', '🌸', '🌷'], ja: 'はなばたけの庭', en: 'Flower field' },
+  { min: 200, bg: ['#c8ecc8', '#88c8a8'], deco: ['🌸', '🦋', '🌷'], ja: 'ちょうの舞う庭', en: 'Butterfly garden' },
+  { min: 500, bg: ['#c4ead8', '#80c8b8'], deco: ['🌈', '🦋', '🌸'], ja: 'にじの庭', en: 'Rainbow garden' },
+]
+// 固定カタログ（このほかに「釣った魚」「解放スタンプ」が動的にパレットへ加わる）
+const GARDEN_ITEMS: { emoji: string; cond: { ja: string; en: string }; unlocked: (ac: number) => boolean }[] = [
+  { emoji: '🪨', cond: { ja: 'はじめから', en: 'Default' }, unlocked: () => true },
+  { emoji: '🌿', cond: { ja: 'はじめから', en: 'Default' }, unlocked: () => true },
+  { emoji: '🪵', cond: { ja: 'はじめから', en: 'Default' }, unlocked: () => true },
+  { emoji: '🌼', cond: { ja: 'ありがとう5回', en: '5 arigatou' }, unlocked: ac => ac >= 5 },
+  { emoji: '🌷', cond: { ja: 'ありがとう15回', en: '15 arigatou' }, unlocked: ac => ac >= 15 },
+  { emoji: '🌸', cond: { ja: 'ありがとう30回', en: '30 arigatou' }, unlocked: ac => ac >= 30 },
+  { emoji: '🌹', cond: { ja: 'ありがとう60回', en: '60 arigatou' }, unlocked: ac => ac >= 60 },
+  { emoji: '🌻', cond: { ja: 'ありがとう100回', en: '100 arigatou' }, unlocked: ac => ac >= 100 },
+  { emoji: '💐', cond: { ja: 'ありがとう200回', en: '200 arigatou' }, unlocked: ac => ac >= 200 },
+  { emoji: '🪴', cond: { ja: '称号SPROUT', en: 'SPROUT rank' }, unlocked: ac => ac >= 10 },
+  { emoji: '⛲', cond: { ja: '称号BLOOM', en: 'BLOOM rank' }, unlocked: ac => ac >= 100 },
+  { emoji: '🏰', cond: { ja: '称号LEGEND', en: 'LEGEND rank' }, unlocked: ac => ac >= 500 },
+]
+
 const TREE_STAGES = [
   { min: 0, emoji: '🌰', ja: 'たね', en: 'Seed' },
   { min: 3, emoji: '🌱', ja: 'め', en: 'Sprout' },
@@ -225,6 +253,12 @@ const STR = {
     snsReport: '🚩', snsReported: '🚩 通報したよ。確認するね', snsAlreadyReported: 'この投稿はもう通報済みだよ', snsSelfReport: '自分の投稿は通報できないよ',
     snsHide: '🚫 非表示', snsHidden: '🚫 非表示にしたよ', snsNoticeAdminOnly: '📢 お知らせは運営だけが投稿できるよ', snsTooLong: '⚠️ 文字数を確認してね', snsEmpty: 'まだ投稿がないよ。最初の一言をどうぞ🌱',
     justNow: 'たった今', minAgo: (n: number) => `${n}分前`, hourAgo: (n: number) => `${n}時間前`, dayAgo: (n: number) => `${n}日前`,
+    navGarden: '🏡 マイガーデン', gardenTitle: '🏡 マイガーデン', gardenDesc: 'もらったありがとうで庭が育つよ。釣った魚や実績で飾りを解放して、自分だけの庭を作ろう🌱',
+    gardenStageLabel: (s: string) => `いまの庭：${s}`, gardenNextStage: (n: number, s: string) => `つぎの「${s}」まで あと${n}回`, gardenMax: '🌈 にじの庭に到達！さいこう！',
+    gardenEditBtn: '🎨 庭を編集する', gardenSave: '💾 保存', gardenCancel: 'やめる', gardenSaved: '🏡 庭を保存したよ！',
+    gardenPickSlot: '👆 飾りたい場所をタップしてね', gardenPickItem: '置くものを選んでね', gardenRemove: '❌ 外す',
+    gardenLockedErr: '🔒 まだ解放されていない飾りがあるよ', gardenShare: '🔗 公開ページで自慢する',
+    gardenFishCond: '釣った魚', gardenStampCond: '解放スタンプ',
     treeHead: 'MINNA NO KI', treeTitle: 'みんなの木', treeDesc: 'みんなが「ありがとう」を送り合うほど、この木は育つよ。奪い合わずに、育て合おう🌱',
     treeTotal: (n: number) => `みんなのありがとう合計 ${n}回`, treeYours: (n: number) => `きみが受け取ったありがとう：${n}回`,
     treeNext: (n: number, s: string) => `つぎの「${s}」まで あと${n}回`, treeMax: '🎉 でんせつの大樹に到達！みんなありがとう！',
@@ -289,6 +323,12 @@ const STR = {
     snsReport: '🚩', snsReported: '🚩 Reported. We\'ll take a look', snsAlreadyReported: 'You already reported this', snsSelfReport: "You can't report your own post",
     snsHide: '🚫 Hide', snsHidden: '🚫 Hidden', snsNoticeAdminOnly: '📢 Only staff can post notices', snsTooLong: '⚠️ Check the length', snsEmpty: 'No posts yet. Be the first 🌱',
     justNow: 'just now', minAgo: (n: number) => `${n}m ago`, hourAgo: (n: number) => `${n}h ago`, dayAgo: (n: number) => `${n}d ago`,
+    navGarden: '🏡 My Garden', gardenTitle: '🏡 My Garden', gardenDesc: 'Your garden grows with the arigatou you receive. Unlock decorations with fish and achievements 🌱',
+    gardenStageLabel: (s: string) => `Current garden: ${s}`, gardenNextStage: (n: number, s: string) => `${n} more to reach "${s}"`, gardenMax: '🌈 Rainbow garden reached! Amazing!',
+    gardenEditBtn: '🎨 Edit garden', gardenSave: '💾 Save', gardenCancel: 'Cancel', gardenSaved: '🏡 Garden saved!',
+    gardenPickSlot: '👆 Tap a spot to decorate', gardenPickItem: 'Pick an item to place', gardenRemove: '❌ Remove',
+    gardenLockedErr: '🔒 Some decorations are still locked', gardenShare: '🔗 Show off on your public page',
+    gardenFishCond: 'Caught fish', gardenStampCond: 'Unlocked stamp',
     treeHead: 'COMMUNITY TREE', treeTitle: 'Our Tree', treeDesc: 'The more we send arigatou to each other, the bigger this tree grows. Grow together, not apart 🌱',
     treeTotal: (n: number) => `Total arigatou: ${n}`, treeYours: (n: number) => `Arigatou you received: ${n}`,
     treeNext: (n: number, s: string) => `${n} more to reach "${s}"`, treeMax: '🎉 The Legendary Tree! Thank you everyone!',
@@ -483,6 +523,13 @@ export default function Home() {
   const [replies, setReplies] = useState<Record<string, BoardReply[]>>({})
   const [replyBody, setReplyBody] = useState('')
   const [rulesOpen, setRulesOpen] = useState(false)
+  // 🏡 マイガーデン
+  const [treeView, setTreeView] = useState<'tree' | 'garden'>('tree')
+  const [garden, setGarden] = useState<(string | null)[]>(Array(GARDEN_SLOTS).fill(null))
+  const [gardenEdit, setGardenEdit] = useState(false)
+  const [selectedSlot, setSelectedSlot] = useState<number | null>(null)
+  const [gardenSaving, setGardenSaving] = useState(false)
+  const gardenBackup = useRef<(string | null)[]>([])
   const [username, setUsername] = useState('')
   const [usernameInput, setUsernameInput] = useState('')
   const [savingName, setSavingName] = useState(false)
@@ -630,10 +677,12 @@ export default function Home() {
     const { data } = await supabase.rpc('ensure_user')
     if (!data) return
     const d = data as { rseed: number; last_mined: string | null; arigatou_count: number; username: string | null; avatar: string | null; last_daily: string | null; stamina: number; mining_buff_until: string | null; unlocked_stamps: string[] | null }
-    // 釣り図鑑は別途読む（fish_caught列はselect許可済み）
-    const { data: fcRow } = await supabase.from('users').select('fish_caught').eq('id', uid).maybeSingle()
+    // 釣り図鑑と庭は別途読む（fish_caught / garden 列はselect許可済み）
+    const { data: fcRow } = await supabase.from('users').select('fish_caught, garden').eq('id', uid).maybeSingle()
     const fc = (fcRow?.fish_caught ?? {}) as Record<string, number>
     setFishCaught(fc)
+    const g = (fcRow?.garden ?? []) as (string | null)[]
+    setGarden(Array.from({ length: GARDEN_SLOTS }, (_, i) => g[i] ?? null))
     setFishScore(Object.entries(fc).reduce((s, [emoji, n]) => s + (FISH.find(f => f.emoji === emoji)?.score ?? 0) * (n as number), 0))
     setRseed(d.rseed ?? 0)
     setArigatouCount(d.arigatou_count ?? 0)
@@ -853,6 +902,23 @@ export default function Home() {
     showToast(t.snsHidden)
     await loadPosts()
     if (postId) await loadReplies(postId)
+  }
+
+  // 🏡 庭を保存（所持検証はサーバー側 set_garden が行う）
+  const handleSaveGarden = async () => {
+    if (!user || gardenSaving) return
+    setGardenSaving(true)
+    const { error } = await supabase.rpc('set_garden', { p_items: garden })
+    if (error) {
+      const m = error.message ?? ''
+      showToast(m.includes('ITEM_LOCKED') ? t.gardenLockedErr : t.saveFailed + m)
+    } else {
+      playSound('success')
+      showToast(t.gardenSaved)
+      setGardenEdit(false)
+      setSelectedSlot(null)
+    }
+    setGardenSaving(false)
   }
 
   // みんなの木：全ユーザーの「もらったありがとう」合計で育つ
@@ -1733,6 +1799,16 @@ export default function Home() {
         const frac = next ? Math.min((treeTotal - prevMin) / (next.min - prevMin), 1) : 1
         return (
           <div style={{ padding: '24px 16px' }}>
+            {/* 🌳みんなの木 / 🏡マイガーデン の切替 */}
+            <div style={{ display: 'flex', gap: 6, marginBottom: 14, background: '#f7fbf4', borderRadius: 12, padding: 4 }}>
+              {([['tree', `🌳 ${t.treeTitle}`], ['garden', t.navGarden]] as const).map(([v, label]) => (
+                <button key={v} onClick={() => setTreeView(v)}
+                  style={{ flex: 1, padding: '8px 0', borderRadius: 9, fontSize: 12, cursor: 'pointer', border: treeView === v ? '0.5px solid #c8e8bc' : 'none', background: treeView === v ? '#fff' : 'transparent', color: treeView === v ? '#3a7d44' : '#8ab88a', fontWeight: treeView === v ? 500 : 400 }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {treeView === 'tree' && (<>
             <div style={{ ...textMuted, fontSize: 10, letterSpacing: 1.5, marginBottom: 16, fontWeight: 500 }}>{t.treeHead}</div>
             <div style={{ ...W, border: borderGreen, borderRadius: 20, padding: '28px 20px', textAlign: 'center' }}>
               <div style={{ ...textPrimary, fontSize: 15, fontWeight: 500, marginBottom: 4 }}>🌱 {t.treeTitle}</div>
@@ -1765,6 +1841,108 @@ export default function Home() {
                 </div>
               ))}
             </div>
+            </>)}
+
+            {treeView === 'garden' && (() => {
+              const gsIdx = GARDEN_STAGES.reduce((acc, s, i) => (arigatouCount >= s.min ? i : acc), 0)
+              const gs = GARDEN_STAGES[gsIdx]
+              const gNext = GARDEN_STAGES[gsIdx + 1]
+              const gFrac = gNext ? Math.min((arigatouCount - gs.min) / (gNext.min - gs.min), 1) : 1
+              // パレット＝固定カタログ＋釣った魚＋解放スタンプ（重複は除外）
+              const seen = new Set<string>()
+              const palette: { emoji: string; cond: string; ok: boolean }[] = []
+              for (const it of GARDEN_ITEMS) { seen.add(it.emoji); palette.push({ emoji: it.emoji, cond: lang === 'ja' ? it.cond.ja : it.cond.en, ok: it.unlocked(arigatouCount) }) }
+              for (const f of Object.keys(fishCaught)) { if ((fishCaught[f] ?? 0) > 0 && !seen.has(f)) { seen.add(f); palette.push({ emoji: f, cond: t.gardenFishCond, ok: true }) } }
+              for (const s of unlockedStamps) { if (!seen.has(s)) { seen.add(s); palette.push({ emoji: s, cond: t.gardenStampCond, ok: true }) } }
+              return (
+                <>
+                  <div style={{ ...textPrimary, fontSize: 15, fontWeight: 500, marginBottom: 2 }}>{t.gardenTitle}</div>
+                  <div style={{ ...textMuted, fontSize: 11, lineHeight: 1.6, marginBottom: 12 }}>{t.gardenDesc}</div>
+
+                  {/* 🏡 庭本体：背景は自動成長＋3x4グリッドに飾り */}
+                  <div style={{ background: `linear-gradient(180deg, ${gs.bg[0]}, ${gs.bg[1]})`, borderRadius: 20, padding: 14, position: 'relative', overflow: 'hidden', border: '0.5px solid #d4eacc' }}>
+                    {gs.deco.map((d, i) => [0, 1, 2, 3].map(j => (
+                      <div key={`${i}-${j}`} style={{ position: 'absolute', left: `${(i * 29 + j * 23 + 7) % 90}%`, top: `${(i * 41 + j * 31 + 11) % 85}%`, fontSize: 13, opacity: 0.3, pointerEvents: 'none' }}>{d}</div>
+                    )))}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, position: 'relative' }}>
+                      {garden.map((item, i) => (
+                        <div key={i} onClick={() => { if (gardenEdit) setSelectedSlot(i) }}
+                          style={{ aspectRatio: '1', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, background: gardenEdit ? 'rgba(255,255,255,0.35)' : 'transparent', border: gardenEdit ? (selectedSlot === i ? '2px solid #3a7d44' : '1px dashed rgba(58,125,68,0.4)') : 'none', cursor: gardenEdit ? 'pointer' : 'default', transition: 'border 0.15s' }}>
+                          {item ?? ''}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* ステージ＋成長ゲージ */}
+                  <div style={{ marginTop: 12, textAlign: 'center' }}>
+                    <div style={pill}>{t.gardenStageLabel(lang === 'ja' ? gs.ja : gs.en)}</div>
+                    <div style={{ background: '#edf7e8', borderRadius: 8, height: 10, overflow: 'hidden', marginTop: 10 }}>
+                      <div style={{ background: '#3a7d44', height: '100%', width: `${Math.max(gFrac * 100, 3)}%`, borderRadius: 8, transition: 'width 0.5s' }} />
+                    </div>
+                    <div style={{ ...textGreen, fontSize: 12, fontWeight: 500, marginTop: 6 }}>
+                      {gNext ? t.gardenNextStage(gNext.min - arigatouCount, lang === 'ja' ? gNext.ja : gNext.en) : t.gardenMax}
+                    </div>
+                  </div>
+
+                  {/* 編集モード */}
+                  {!gardenEdit ? (
+                    <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                      <button onClick={() => { gardenBackup.current = [...garden]; setGardenEdit(true); setSelectedSlot(null) }}
+                        style={{ flex: 1, padding: '13px 0', borderRadius: 30, background: '#3a7d44', color: '#fff', fontWeight: 500, fontSize: 14, border: 'none', cursor: 'pointer' }}>
+                        {t.gardenEditBtn}
+                      </button>
+                      <button onClick={handleShareProfile}
+                        style={{ flex: 1, padding: '13px 0', borderRadius: 30, background: '#fff', color: '#3a7d44', fontWeight: 500, fontSize: 13, border: '0.5px solid #b8dda8', cursor: 'pointer' }}>
+                        {t.gardenShare}
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div style={{ ...textGreen, fontSize: 12, fontWeight: 500, textAlign: 'center', marginTop: 12 }}>
+                        {selectedSlot === null ? t.gardenPickSlot : t.gardenPickItem}
+                      </div>
+                      {selectedSlot !== null && (
+                        <div style={{ ...W, border: borderGreen, borderRadius: 16, padding: '12px 14px', marginTop: 10 }}>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                            <button onClick={() => { setGarden(g => g.map((v, idx) => idx === selectedSlot ? null : v)) }}
+                              style={{ padding: '8px 12px', borderRadius: 12, fontSize: 11, background: '#fff0f0', border: '0.5px solid #e8b8b8', color: '#c0392b', cursor: 'pointer' }}>
+                              {t.gardenRemove}
+                            </button>
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
+                            {palette.map(p => (
+                              <div key={p.emoji} title={p.cond}
+                                onClick={() => { if (p.ok) setGarden(g => g.map((v, idx) => idx === selectedSlot ? p.emoji : v)) }}
+                                style={{ aspectRatio: '1', borderRadius: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: p.ok ? '#f7fbf4' : '#eef0ee', border: p.ok ? '0.5px solid #c8e8bc' : '0.5px solid #e0e4e0', cursor: p.ok ? 'pointer' : 'default', position: 'relative' }}>
+                                <div style={{ fontSize: 20, filter: p.ok ? 'none' : 'grayscale(1) opacity(0.3)' }}>{p.emoji}</div>
+                                {!p.ok && <div style={{ position: 'absolute', top: 2, right: 3, fontSize: 8 }}>🔒</div>}
+                              </div>
+                            ))}
+                          </div>
+                          {/* 未解放アイテムの条件一覧 */}
+                          {palette.some(p => !p.ok) && (
+                            <div style={{ ...textMuted, fontSize: 9, lineHeight: 1.7, marginTop: 8 }}>
+                              {palette.filter(p => !p.ok).map(p => `${p.emoji} ${p.cond}`).join('　')}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                        <button onClick={handleSaveGarden} disabled={gardenSaving}
+                          style={{ flex: 1, padding: '13px 0', borderRadius: 30, background: gardenSaving ? '#c8e8bc' : '#3a7d44', color: '#fff', fontWeight: 500, fontSize: 14, border: 'none', cursor: gardenSaving ? 'default' : 'pointer' }}>
+                          {t.gardenSave}
+                        </button>
+                        <button onClick={() => { setGarden(gardenBackup.current); setGardenEdit(false); setSelectedSlot(null) }}
+                          style={{ padding: '13px 20px', borderRadius: 30, background: '#fff', color: '#8ab88a', fontWeight: 500, fontSize: 13, border: '0.5px solid #c8e8bc', cursor: 'pointer' }}>
+                          {t.gardenCancel}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </>
+              )
+            })()}
           </div>
         )
       })()}
