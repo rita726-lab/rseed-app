@@ -21,6 +21,9 @@ function getTitle(count: number) {
 
 type PublicUser = { username: string; rseed: number; arigatou_count: number; avatar?: string; garden?: (string | null)[] }
 
+// page.tsx と同じゆれ対象（公開ページ用に再掲）
+const SWAY_ITEMS = new Set(['🌱', '🌿', '🌼', '🌷', '🌸', '🌹', '🌻', '💐', '🪴'])
+
 // page.tsx と同じ庭の成長ステージ（公開ページ用に最小限を再掲）
 const GARDEN_STAGES = [
   { min: 0, bg: ['#eee4d0', '#dcc9a4'], deco: [] as string[], ja: 'つちの庭' },
@@ -99,14 +102,27 @@ export default function PublicProfile({ params }: { params: Promise<{ username: 
                 <div style={{ color: '#3a7d44', fontSize: 13, fontWeight: 600 }}>🏡 マイガーデン</div>
                 <div style={{ color: '#8ab88a', fontSize: 11 }}>{gs.ja}</div>
               </div>
-              <div style={{ background: `linear-gradient(180deg, ${gs.bg[0]}, ${gs.bg[1]})`, borderRadius: 16, padding: 12, position: 'relative', overflow: 'hidden', border: '0.5px solid #d4eacc' }}>
-                {gs.deco.map((d, i) => [0, 1, 2, 3].map(j => (
-                  <div key={`${i}-${j}`} style={{ position: 'absolute', left: `${(i * 29 + j * 23 + 7) % 90}%`, top: `${(i * 41 + j * 31 + 11) % 85}%`, fontSize: 12, opacity: 0.3, pointerEvents: 'none' }}>{d}</div>
-                )))}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, position: 'relative' }}>
-                  {g.map((item, i) => (
-                    <div key={i} style={{ aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>{item ?? ''}</div>
-                  ))}
+              <div style={{ borderRadius: 16, overflow: 'hidden', border: '0.5px solid #d4eacc', position: 'relative', background: 'linear-gradient(180deg, #cfe9f7 0%, #eaf7fd 46%, transparent 46%)' }}>
+                <div style={{ position: 'absolute', top: 6, left: -40, fontSize: 18, opacity: 0.8, animation: 'drift 34s linear infinite', pointerEvents: 'none' }}>☁️</div>
+                <div style={{ position: 'absolute', top: 20, left: -40, fontSize: 12, opacity: 0.5, animation: 'drift 50s linear infinite', animationDelay: '-22s', pointerEvents: 'none' }}>☁️</div>
+                <div style={{ perspective: 700, paddingTop: 44, paddingBottom: 10 }}>
+                  <div style={{ transform: 'rotateX(52deg)', transformStyle: 'preserve-3d', transformOrigin: 'center bottom', margin: '0 12px', borderRadius: 14, background: `linear-gradient(180deg, ${gs.bg[0]}, ${gs.bg[1]})`, boxShadow: 'inset 0 0 22px rgba(58,125,68,0.28), 0 14px 20px rgba(45,74,45,0.22)', padding: 8 }}>
+                    {gs.deco.map((d, i) => [0, 1, 2].map(j => (
+                      <div key={`${i}-${j}`} style={{ position: 'absolute', left: `${(i * 29 + j * 37 + 6) % 92}%`, top: `${(i * 41 + j * 27 + 15) % 80}%`, fontSize: 11, opacity: 0.55, pointerEvents: 'none', transform: 'rotateX(-52deg)', transformOrigin: 'center bottom', animation: `sway ${3.5 + ((i + j) % 3)}s ease-in-out infinite` }}>{d}</div>
+                    )))}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5, position: 'relative' }}>
+                      {g.map((item, i) => (
+                        <div key={i} style={{ aspectRatio: '4/3', position: 'relative', transformStyle: 'preserve-3d' }}>
+                          {item && (
+                            <>
+                              <div style={{ position: 'absolute', left: '50%', top: '52%', width: '68%', height: '38%', transform: 'translateX(-50%)', background: 'radial-gradient(ellipse at center, rgba(25,55,25,0.30), transparent 68%)', borderRadius: '50%' }} />
+                              <div style={{ position: 'absolute', left: 0, right: 0, bottom: '24%', textAlign: 'center', fontSize: 22, transform: 'rotateX(-52deg)', transformOrigin: 'center bottom', textShadow: '0 3px 4px rgba(0,0,0,0.18)', animation: SWAY_ITEMS.has(item) ? `sway ${3.6 + (i % 3) * 0.7}s ease-in-out infinite` : 'none' }}>{item}</div>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

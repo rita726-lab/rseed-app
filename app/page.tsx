@@ -141,6 +141,9 @@ const GARDEN_ITEMS: { emoji: string; cond: { ja: string; en: string }; unlocked:
   { emoji: '🏰', cond: { ja: '称号LEGEND', en: 'LEGEND rank' }, unlocked: ac => ac >= 500 },
 ]
 
+// 風でゆれる植物系アイテム（3D表示でswayアニメが付く）
+const SWAY_ITEMS = new Set(['🌱', '🌿', '🌼', '🌷', '🌸', '🌹', '🌻', '💐', '🪴'])
+
 const TREE_STAGES = [
   { min: 0, emoji: '🌰', ja: 'たね', en: 'Seed' },
   { min: 3, emoji: '🌱', ja: 'め', en: 'Sprout' },
@@ -1813,8 +1816,14 @@ export default function Home() {
             <div style={{ ...W, border: borderGreen, borderRadius: 20, padding: '28px 20px', textAlign: 'center' }}>
               <div style={{ ...textPrimary, fontSize: 15, fontWeight: 500, marginBottom: 4 }}>🌱 {t.treeTitle}</div>
               <div style={{ ...textMuted, fontSize: 11, lineHeight: 1.7, marginBottom: 18 }}>{t.treeDesc}</div>
-              {/* 木の本体：段階が進むほど大きく表示 */}
-              <div style={{ fontSize: 56 + stageIdx * 14, lineHeight: 1.2, marginBottom: 6, transition: 'font-size 0.5s' }}>{stage.emoji}</div>
+              {/* 木の本体（疑似3D）：空と丘の上に立ち、根本に影が落ちて風にゆれる */}
+              <div style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', background: 'linear-gradient(180deg, #d5edfa 0%, #ecf8fd 52%, #dff2cd 53%, #b8dda8 100%)', padding: '24px 0 20px', marginBottom: 10 }}>
+                <div style={{ position: 'absolute', top: 8, left: -40, fontSize: 20, opacity: 0.8, animation: 'drift 36s linear infinite', pointerEvents: 'none' }}>☁️</div>
+                <div style={{ position: 'absolute', top: 24, left: -40, fontSize: 13, opacity: 0.5, animation: 'drift 52s linear infinite', animationDelay: '-25s', pointerEvents: 'none' }}>☁️</div>
+                {/* 根本の影 */}
+                <div style={{ position: 'absolute', bottom: 14, left: '50%', transform: 'translateX(-50%)', width: '52%', height: 16, background: 'radial-gradient(ellipse at center, rgba(25,55,25,0.28), transparent 68%)', borderRadius: '50%', pointerEvents: 'none' }} />
+                <div style={{ fontSize: 56 + stageIdx * 14, lineHeight: 1.2, transition: 'font-size 0.5s', position: 'relative', transformOrigin: 'center bottom', animation: 'swayFlat 5s ease-in-out infinite', textShadow: '0 5px 8px rgba(0,0,0,0.14)' }}>{stage.emoji}</div>
+              </div>
               <div style={pill}>{lang === 'ja' ? stage.ja : stage.en}</div>
               <div style={{ color: '#2d6636', fontSize: 22, fontWeight: 600, fontFamily: 'monospace', marginTop: 14 }}>💚 {treeTotal}</div>
               <div style={{ ...textMuted, fontSize: 11, marginTop: 2 }}>{t.treeTotal(treeTotal)}</div>
@@ -1859,18 +1868,34 @@ export default function Home() {
                   <div style={{ ...textPrimary, fontSize: 15, fontWeight: 500, marginBottom: 2 }}>{t.gardenTitle}</div>
                   <div style={{ ...textMuted, fontSize: 11, lineHeight: 1.6, marginBottom: 12 }}>{t.gardenDesc}</div>
 
-                  {/* 🏡 庭本体：背景は自動成長＋3x4グリッドに飾り */}
-                  <div style={{ background: `linear-gradient(180deg, ${gs.bg[0]}, ${gs.bg[1]})`, borderRadius: 20, padding: 14, position: 'relative', overflow: 'hidden', border: '0.5px solid #d4eacc' }}>
-                    {gs.deco.map((d, i) => [0, 1, 2, 3].map(j => (
-                      <div key={`${i}-${j}`} style={{ position: 'absolute', left: `${(i * 29 + j * 23 + 7) % 90}%`, top: `${(i * 41 + j * 31 + 11) % 85}%`, fontSize: 13, opacity: 0.3, pointerEvents: 'none' }}>{d}</div>
-                    )))}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, position: 'relative' }}>
-                      {garden.map((item, i) => (
-                        <div key={i} onClick={() => { if (gardenEdit) setSelectedSlot(i) }}
-                          style={{ aspectRatio: '1', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, background: gardenEdit ? 'rgba(255,255,255,0.35)' : 'transparent', border: gardenEdit ? (selectedSlot === i ? '2px solid #3a7d44' : '1px dashed rgba(58,125,68,0.4)') : 'none', cursor: gardenEdit ? 'pointer' : 'default', transition: 'border 0.15s' }}>
-                          {item ?? ''}
+                  {/* 🏡 庭本体（疑似3D）：空＋雲、倒した地面の上にアイテムが立ち、足元に影が落ちる */}
+                  <div style={{ borderRadius: 20, overflow: 'hidden', border: '0.5px solid #d4eacc', position: 'relative', background: 'linear-gradient(180deg, #cfe9f7 0%, #eaf7fd 46%, transparent 46%)' }}>
+                    {/* 雲 */}
+                    <div style={{ position: 'absolute', top: 8, left: -40, fontSize: 22, opacity: 0.85, animation: 'drift 34s linear infinite', pointerEvents: 'none' }}>☁️</div>
+                    <div style={{ position: 'absolute', top: 26, left: -40, fontSize: 14, opacity: 0.55, animation: 'drift 50s linear infinite', animationDelay: '-22s', pointerEvents: 'none' }}>☁️</div>
+                    {/* 3D地面 */}
+                    <div style={{ perspective: 700, paddingTop: 52, paddingBottom: 12 }}>
+                      <div style={{ transform: 'rotateX(52deg)', transformStyle: 'preserve-3d', transformOrigin: 'center bottom', margin: '0 16px', borderRadius: 16, background: `linear-gradient(180deg, ${gs.bg[0]}, ${gs.bg[1]})`, boxShadow: 'inset 0 0 26px rgba(58,125,68,0.28), 0 16px 24px rgba(45,74,45,0.22)', padding: 10 }}>
+                        {/* 背景の自動デコ（地面に生えて立つ・ゆれる） */}
+                        {gs.deco.map((d, i) => [0, 1, 2].map(j => (
+                          <div key={`${i}-${j}`} style={{ position: 'absolute', left: `${(i * 29 + j * 37 + 6) % 92}%`, top: `${(i * 41 + j * 27 + 15) % 80}%`, fontSize: 12, opacity: 0.55, pointerEvents: 'none', transform: 'rotateX(-52deg)', transformOrigin: 'center bottom', animation: `sway ${3.5 + ((i + j) % 3)}s ease-in-out infinite` }}>{d}</div>
+                        )))}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, position: 'relative' }}>
+                          {garden.map((item, i) => (
+                            <div key={i} onClick={() => { if (gardenEdit) setSelectedSlot(i) }}
+                              style={{ aspectRatio: '4/3', borderRadius: 10, position: 'relative', transformStyle: 'preserve-3d', background: gardenEdit ? 'rgba(255,255,255,0.32)' : 'transparent', border: gardenEdit ? (selectedSlot === i ? '2px solid #3a7d44' : '1px dashed rgba(58,125,68,0.45)') : 'none', cursor: gardenEdit ? 'pointer' : 'default', transition: 'border 0.15s' }}>
+                              {item && (
+                                <>
+                                  {/* 足元の影（地面に落ちる） */}
+                                  <div style={{ position: 'absolute', left: '50%', top: '52%', width: '68%', height: '38%', transform: 'translateX(-50%)', background: 'radial-gradient(ellipse at center, rgba(25,55,25,0.30), transparent 68%)', borderRadius: '50%', pointerEvents: 'none' }} />
+                                  {/* 立っているアイテム（billboard・植物はゆれる） */}
+                                  <div style={{ position: 'absolute', left: 0, right: 0, bottom: '24%', textAlign: 'center', fontSize: 27, transform: 'rotateX(-52deg)', transformOrigin: 'center bottom', textShadow: '0 3px 4px rgba(0,0,0,0.18)', pointerEvents: 'none', animation: SWAY_ITEMS.has(item) ? `sway ${3.6 + (i % 3) * 0.7}s ease-in-out infinite` : 'none' }}>{item}</div>
+                                </>
+                              )}
+                            </div>
+                          ))}
                         </div>
-                      ))}
+                      </div>
                     </div>
                   </div>
 

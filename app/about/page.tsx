@@ -40,15 +40,39 @@ export default function CompanyHome() {
   useEffect(() => { const id = setTimeout(() => setHeroIn(true), 80); return () => clearTimeout(id) }, [])
   const heroStep = (i: number): CSSProperties => ({ opacity: heroIn ? 1 : 0, transform: heroIn ? 'translateY(0)' : 'translateY(18px)', transition: `opacity 0.8s ease ${i * 160}ms, transform 0.8s ease ${i * 160}ms` })
 
+  // 疑似3D視差：マウス（PC）＋スクロール（スマホ）で奥行きレイヤーが動く
+  const [par, setPar] = useState({ x: 0, y: 0 })
+  const [sy, setSy] = useState(0)
+  useEffect(() => {
+    const onScroll = () => setSy(window.scrollY)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  const onHeroMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    setPar({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: ((e.clientY - r.top) / r.height) * 2 - 1 })
+  }
+  // 遠景/中景/近景の3レイヤー（fが大きいほど手前＝大きく動く）
+  const HERO_LAYERS = [
+    { f: 6, blur: 1.5, size: 16, op: 0.10, items: [['🌿', 8, 18], ['🌱', 78, 12], ['🌸', 30, 70]] as [string, number, number][] },
+    { f: 14, blur: 0.5, size: 22, op: 0.16, items: [['💚', 88, 40], ['🌳', 14, 60], ['🌱', 60, 20]] as [string, number, number][] },
+    { f: 26, blur: 0, size: 30, op: 0.22, items: [['🌸', 72, 74], ['🌿', 40, 34], ['🌱', 90, 66]] as [string, number, number][] },
+  ]
+
   return (
     <main style={{ fontFamily: 'system-ui, -apple-system, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif', color: INK, background: '#fff', margin: 0 }}>
 
-      {/* 1. ヒーロー */}
-      <div style={{ background: `linear-gradient(160deg, ${DEEP} 0%, ${FOREST} 70%, #3a7d44 100%)`, color: '#fff', padding: '96px 0 84px', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
-        {['🌱', '🌿', '💚', '🌸', '🌳'].map((e, i) => (
-          <div key={i} style={{ position: 'absolute', left: `${(i * 22 + 6) % 92}%`, top: `${(i * 31 + 12) % 80}%`, fontSize: 22, opacity: 0.14, animation: `floaty ${4 + i}s ease-in-out infinite` }}>{e}</div>
+      {/* 1. ヒーロー（疑似3D：3層パララックス＋マウス/スクロール視差） */}
+      <div onMouseMove={onHeroMove}
+        style={{ background: `linear-gradient(160deg, ${DEEP} 0%, ${FOREST} 70%, #3a7d44 100%)`, color: '#fff', padding: '96px 0 84px', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
+        {HERO_LAYERS.map((L, li) => (
+          <div key={li} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', transform: `translate3d(${par.x * L.f}px, ${par.y * L.f * 0.6 - sy * L.f * 0.012}px, 0)`, transition: 'transform 0.25s ease-out', filter: L.blur ? `blur(${L.blur}px)` : 'none' }}>
+            {L.items.map(([e, left, top], i) => (
+              <div key={i} style={{ position: 'absolute', left: `${left}%`, top: `${top}%`, fontSize: L.size, opacity: L.op, animation: `floaty ${4 + li + i}s ease-in-out infinite` }}>{e}</div>
+            ))}
+          </div>
         ))}
-        <div style={container}>
+        <div style={{ ...container, transform: `translate3d(${par.x * -6}px, ${par.y * -4}px, 0)`, transition: 'transform 0.3s ease-out' }}>
           <div style={{ ...heroStep(0), fontSize: 52, marginBottom: 12, animation: heroIn ? 'floaty 5s ease-in-out infinite' : 'none' }}>🌱</div>
           <h1 style={{ ...heroStep(1), fontSize: 44, fontWeight: 700, letterSpacing: 3, margin: '0 0 14px' }}>RSEED</h1>
           <p style={{ ...heroStep(2), fontSize: 19, color: LIGHTMOSS, margin: '0 0 8px' }}>感謝が価値になる世界をつくる</p>
