@@ -10,6 +10,27 @@ const supabase = createClient(
 
 type Tab = 'home' | 'ranking' | 'arigatou' | 'nft' | 'profile' | 'wallet' | 'kuji' | 'tree' | 'fishing'
 
+type BoardPost = {
+  id: string
+  user_id: string
+  username: string | null
+  avatar: string | null
+  category: 'question' | 'chat' | 'notice'
+  body: string
+  reply_count: number
+  created_at: string
+}
+
+type BoardReply = {
+  id: string
+  post_id: string
+  user_id: string
+  username: string | null
+  avatar: string | null
+  body: string
+  created_at: string
+}
+
 type RankUser = {
   id: string
   username: string
@@ -195,6 +216,15 @@ const STR = {
     fishGot: (n: string, s: number) => `${n} を釣った！ +${s}点`, fishMiss: '逃げられた…💨 もう一回！', fishTooEarly: '早すぎ！💨 逃げられた', fishGotNothing: '何も釣れなかった…🌊',
     fishBook: '📖 釣り図鑑', fishBookProgress: (a: number, b: number) => `コレクション ${a}/${b}`, fishNewStamp: (s: string) => `🏅 釣り限定スタンプ「${s}」を解放！`, fishPlaying: '釣り中...',
     fishTourney: '🏆 今週の釣り大会', fishTourneyDesc: '直近7日間の釣りスコアで競争！毎週入れ替わるよ', fishTourneyEmpty: 'まだ今週の記録がないよ。最初の一匹を釣ろう🎣', ptsUnit: '点',
+    snsTitle: '💬 みんなの掲示板', snsDesc: 'わからないことを教え合おう。Discordがなくても大丈夫🌱',
+    snsRulesTitle: 'コミュニティルール（たいせつ）',
+    snsRules: '・思いやりを持って。誹謗中傷・差別・ハラスメントは禁止\n・個人情報・連絡先を書かない（自分のも他人のも）\n・スパム・宣伝・投機の勧誘・詐欺的な投稿は禁止\n・違法・アダルト・暴力的な内容は禁止\n・困ったら「🚩通報」してね。ルール違反は非表示・削除されます\n・ここは奪い合わず、教え合う場所です🌱',
+    catAll: 'すべて', catQuestion: '❓質問', catChat: '💬雑談', catNotice: '📢お知らせ',
+    snsPh: '質問や話したいことを書いてね（500文字まで）', snsPost: '🌱 投稿する', snsPosting: '投稿中...', snsPosted: '🌱 投稿したよ！',
+    snsReplyPh: '返信を書く…（300文字まで）', snsReply: '返信', snsReplied: '💬 返信したよ！', snsReplies: (n: number) => `💬 返信 ${n}`,
+    snsReport: '🚩', snsReported: '🚩 通報したよ。確認するね', snsAlreadyReported: 'この投稿はもう通報済みだよ', snsSelfReport: '自分の投稿は通報できないよ',
+    snsHide: '🚫 非表示', snsHidden: '🚫 非表示にしたよ', snsNoticeAdminOnly: '📢 お知らせは運営だけが投稿できるよ', snsTooLong: '⚠️ 文字数を確認してね', snsEmpty: 'まだ投稿がないよ。最初の一言をどうぞ🌱',
+    justNow: 'たった今', minAgo: (n: number) => `${n}分前`, hourAgo: (n: number) => `${n}時間前`, dayAgo: (n: number) => `${n}日前`,
     treeHead: 'MINNA NO KI', treeTitle: 'みんなの木', treeDesc: 'みんなが「ありがとう」を送り合うほど、この木は育つよ。奪い合わずに、育て合おう🌱',
     treeTotal: (n: number) => `みんなのありがとう合計 ${n}回`, treeYours: (n: number) => `きみが受け取ったありがとう：${n}回`,
     treeNext: (n: number, s: string) => `つぎの「${s}」まで あと${n}回`, treeMax: '🎉 でんせつの大樹に到達！みんなありがとう！',
@@ -250,6 +280,15 @@ const STR = {
     fishGot: (n: string, s: number) => `Caught ${n}! +${s}`, fishMiss: 'It got away…💨 Try again!', fishTooEarly: 'Too early!💨 It escaped', fishGotNothing: 'Caught nothing…🌊',
     fishBook: '📖 Fish Book', fishBookProgress: (a: number, b: number) => `Collection ${a}/${b}`, fishNewStamp: (s: string) => `🏅 Fishing stamp "${s}" unlocked!`, fishPlaying: 'Fishing...',
     fishTourney: '🏆 Weekly Fishing Cup', fishTourneyDesc: 'Compete with your last-7-days fishing score! Resets weekly', fishTourneyEmpty: 'No records this week yet. Catch the first one 🎣', ptsUnit: 'pts',
+    snsTitle: '💬 Community Board', snsDesc: "Help each other out. No Discord needed 🌱",
+    snsRulesTitle: 'Community Rules (important)',
+    snsRules: '・Be kind. No harassment, discrimination, or abuse\n・Never post personal info or contacts (yours or others\')\n・No spam, ads, investment solicitation, or scams\n・No illegal, adult, or violent content\n・See something wrong? Tap 🚩 to report. Violations get hidden/removed\n・This is a place to help each other, not to fight 🌱',
+    catAll: 'All', catQuestion: '❓Question', catChat: '💬Chat', catNotice: '📢Notice',
+    snsPh: 'Ask a question or share something (up to 500 chars)', snsPost: '🌱 Post', snsPosting: 'Posting...', snsPosted: '🌱 Posted!',
+    snsReplyPh: 'Write a reply… (up to 300 chars)', snsReply: 'Reply', snsReplied: '💬 Replied!', snsReplies: (n: number) => `💬 Replies ${n}`,
+    snsReport: '🚩', snsReported: '🚩 Reported. We\'ll take a look', snsAlreadyReported: 'You already reported this', snsSelfReport: "You can't report your own post",
+    snsHide: '🚫 Hide', snsHidden: '🚫 Hidden', snsNoticeAdminOnly: '📢 Only staff can post notices', snsTooLong: '⚠️ Check the length', snsEmpty: 'No posts yet. Be the first 🌱',
+    justNow: 'just now', minAgo: (n: number) => `${n}m ago`, hourAgo: (n: number) => `${n}h ago`, dayAgo: (n: number) => `${n}d ago`,
     treeHead: 'COMMUNITY TREE', treeTitle: 'Our Tree', treeDesc: 'The more we send arigatou to each other, the bigger this tree grows. Grow together, not apart 🌱',
     treeTotal: (n: number) => `Total arigatou: ${n}`, treeYours: (n: number) => `Arigatou you received: ${n}`,
     treeNext: (n: number, s: string) => `${n} more to reach "${s}"`, treeMax: '🎉 The Legendary Tree! Thank you everyone!',
@@ -432,6 +471,18 @@ export default function Home() {
   const biteTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const biteAt = useRef(0)
   const [fishRanking, setFishRanking] = useState<{ id: string; username: string | null; avatar: string | null; score: number }[]>([])
+  // 💬 SNS掲示板
+  const [fishView, setFishView] = useState<'game' | 'sns'>('game')
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [posts, setPosts] = useState<BoardPost[]>([])
+  const [snsCat, setSnsCat] = useState<'all' | 'question' | 'chat' | 'notice'>('all')
+  const [postCat, setPostCat] = useState<'question' | 'chat' | 'notice'>('question')
+  const [postBody, setPostBody] = useState('')
+  const [posting, setPosting] = useState(false)
+  const [openPostId, setOpenPostId] = useState<string | null>(null)
+  const [replies, setReplies] = useState<Record<string, BoardReply[]>>({})
+  const [replyBody, setReplyBody] = useState('')
+  const [rulesOpen, setRulesOpen] = useState(false)
   const [username, setUsername] = useState('')
   const [usernameInput, setUsernameInput] = useState('')
   const [savingName, setSavingName] = useState(false)
@@ -455,6 +506,7 @@ export default function Home() {
       if (u) {
         await loadUser(u.id); await loadRanking(); await loadWeekly(); await loadTotalSupply(); await loadPool(); await loadRedeemRemaining(); await loadTree()
         await loadFishRanking()
+        await loadIsAdmin()
         await maybeDistributePool(u.id) // プールが閾値に達していたら貢献度に応じて分配
         if (!localStorage.getItem('rseed_tutorial_seen')) setShowTutorial(true)
       }
@@ -720,6 +772,87 @@ export default function Home() {
     const list = (us ?? []).map(u => ({ ...u, score: sum[u.id] ?? 0 }))
     list.sort((a, b) => b.score - a.score)
     setFishRanking(list.slice(0, 10))
+  }
+
+  // ── 💬 SNS掲示板 ──（時刻表示は既存の timeAgo(dateStr, lang) を使う）
+  const loadPosts = async () => {
+    const { data } = await supabase.from('posts')
+      .select('id, user_id, username, avatar, category, body, reply_count, created_at')
+      .order('created_at', { ascending: false }).limit(50)
+    setPosts((data as BoardPost[]) ?? [])
+  }
+
+  const loadReplies = async (postId: string) => {
+    const { data } = await supabase.from('post_replies')
+      .select('id, post_id, user_id, username, avatar, body, created_at')
+      .eq('post_id', postId).order('created_at', { ascending: true })
+    setReplies(r => ({ ...r, [postId]: (data as BoardReply[]) ?? [] }))
+  }
+
+  const loadIsAdmin = async () => {
+    const { data } = await supabase.rpc('am_i_admin')
+    setIsAdmin(data === true)
+  }
+
+  const handleCreatePost = async () => {
+    if (!user || posting) return
+    if (!username) { showToast(t.setNameFirst); return }
+    const body = postBody.trim()
+    if (!body) return
+    setPosting(true)
+    const { error } = await supabase.rpc('create_post', { p_category: postCat, p_body: body })
+    if (error) {
+      const m = error.message ?? ''
+      showToast(m.includes('NOT_ADMIN') ? t.snsNoticeAdminOnly : m.includes('NO_USERNAME') ? t.setNameFirst : m.includes('BAD_BODY') ? t.snsTooLong : t.saveFailed + m)
+    } else {
+      setPostBody('')
+      playSound('pop')
+      showToast(t.snsPosted)
+      await loadPosts()
+    }
+    setPosting(false)
+  }
+
+  const handleCreateReply = async (postId: string) => {
+    if (!user || posting) return
+    if (!username) { showToast(t.setNameFirst); return }
+    const body = replyBody.trim()
+    if (!body) return
+    setPosting(true)
+    const { error } = await supabase.rpc('create_reply', { p_post_id: postId, p_body: body })
+    if (error) {
+      const m = error.message ?? ''
+      showToast(m.includes('NO_USERNAME') ? t.setNameFirst : m.includes('BAD_BODY') ? t.snsTooLong : t.saveFailed + m)
+    } else {
+      setReplyBody('')
+      playSound('pop')
+      showToast(t.snsReplied)
+      await loadReplies(postId)
+      await loadPosts() // 返信数を更新
+    }
+    setPosting(false)
+  }
+
+  const handleReport = async (targetType: 'post' | 'reply', targetId: string, postId?: string) => {
+    if (!user) return
+    const { error } = await supabase.rpc('report_content', { p_target_type: targetType, p_target_id: targetId })
+    if (error) {
+      const m = error.message ?? ''
+      showToast(m.includes('ALREADY_REPORTED') ? t.snsAlreadyReported : m.includes('SELF_REPORT') ? t.snsSelfReport : t.saveFailed + m)
+    } else {
+      showToast(t.snsReported)
+      await loadPosts()
+      if (postId) await loadReplies(postId)
+    }
+  }
+
+  const handleModerate = async (targetType: 'post' | 'reply', targetId: string, postId?: string) => {
+    if (!user || !isAdmin) return
+    const { error } = await supabase.rpc('moderate_content', { p_target_type: targetType, p_target_id: targetId, p_hidden: true })
+    if (error) { showToast(t.saveFailed + (error.message ?? '')); return }
+    showToast(t.snsHidden)
+    await loadPosts()
+    if (postId) await loadReplies(postId)
   }
 
   // みんなの木：全ユーザーの「もらったありがとう」合計で育つ
@@ -1641,6 +1774,16 @@ export default function Home() {
         const water = castState === 'bite' ? '#bfe3f5' : '#d6eef8'
         return (
           <div style={{ padding: '24px 16px' }}>
+            {/* 🎣釣り / 💬SNS の切替 */}
+            <div style={{ display: 'flex', gap: 6, marginBottom: 14, background: '#f7fbf4', borderRadius: 12, padding: 4 }}>
+              {([['game', `🎣 ${t.navFishing}`], ['sns', '💬 SNS']] as const).map(([v, label]) => (
+                <button key={v} onClick={() => { setFishView(v); if (v === 'sns') { loadPosts(); loadIsAdmin() } }}
+                  style={{ flex: 1, padding: '8px 0', borderRadius: 9, fontSize: 12, cursor: 'pointer', border: fishView === v ? '0.5px solid #c8e8bc' : 'none', background: fishView === v ? '#fff' : 'transparent', color: fishView === v ? '#3a7d44' : '#8ab88a', fontWeight: fishView === v ? 500 : 400 }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {fishView === 'game' && (<>
             <div style={{ ...textMuted, fontSize: 10, letterSpacing: 1.5, marginBottom: 8, fontWeight: 500 }}>{t.fishHead}</div>
             <div style={{ ...textPrimary, fontSize: 15, fontWeight: 500, marginBottom: 2 }}>{t.fishTitle}</div>
             <div style={{ ...textMuted, fontSize: 11, lineHeight: 1.6, marginBottom: 12 }}>{t.fishDesc}</div>
@@ -1707,6 +1850,118 @@ export default function Home() {
                 )
               })}
             </div>
+            </>)}
+
+            {fishView === 'sns' && (<>
+              <div style={{ ...textPrimary, fontSize: 15, fontWeight: 500, marginBottom: 2 }}>{t.snsTitle}</div>
+              <div style={{ ...textMuted, fontSize: 11, lineHeight: 1.6, marginBottom: 12 }}>{t.snsDesc}</div>
+
+              {/* 📜 コミュニティルール（折りたたみ） */}
+              <div style={{ background: '#fffbf0', border: '0.5px solid #f0d8a8', borderRadius: 14, padding: '12px 14px', marginBottom: 12 }}>
+                <div onClick={() => setRulesOpen(o => !o)} style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ color: '#a06a10', fontSize: 12, fontWeight: 600 }}>📜 {t.snsRulesTitle}</div>
+                  <div style={{ color: '#a06a10', fontSize: 11 }}>{rulesOpen ? '▲' : '▼'}</div>
+                </div>
+                {rulesOpen && <div style={{ color: '#8a6a20', fontSize: 11, lineHeight: 1.9, marginTop: 8, whiteSpace: 'pre-line' }}>{t.snsRules}</div>}
+              </div>
+
+              {/* 投稿フォーム */}
+              <div style={{ ...W, border: borderGreen, borderRadius: 16, padding: '14px 16px', marginBottom: 14 }}>
+                <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                  {(isAdmin ? (['question', 'chat', 'notice'] as const) : (['question', 'chat'] as const)).map(c => (
+                    <button key={c} onClick={() => setPostCat(c)}
+                      style={{ padding: '6px 14px', borderRadius: 20, fontSize: 12, cursor: 'pointer', border: postCat === c ? '1px solid #3a7d44' : '0.5px solid #c8e8bc', background: postCat === c ? '#edf7e8' : '#fff', color: postCat === c ? '#3a7d44' : '#8ab88a', fontWeight: postCat === c ? 600 : 400 }}>
+                      {c === 'question' ? t.catQuestion : c === 'chat' ? t.catChat : t.catNotice}
+                    </button>
+                  ))}
+                </div>
+                <textarea maxLength={500} rows={3} placeholder={t.snsPh} value={postBody} onChange={e => setPostBody(e.target.value)}
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: 12, border: '0.5px solid #c8e8bc', background: '#f7fbf4', color: '#2d4a2d', fontSize: 14, outline: 'none', boxSizing: 'border-box', resize: 'vertical', fontFamily: 'inherit' }} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+                  <div style={{ ...textMuted, fontSize: 10 }}>{postBody.length}/500</div>
+                  <button onClick={handleCreatePost} disabled={posting || !postBody.trim()}
+                    style={{ padding: '9px 24px', borderRadius: 20, background: (posting || !postBody.trim()) ? '#c8e8bc' : '#3a7d44', color: '#fff', fontWeight: 500, fontSize: 13, border: 'none', cursor: (posting || !postBody.trim()) ? 'default' : 'pointer' }}>
+                    {posting ? t.snsPosting : t.snsPost}
+                  </button>
+                </div>
+              </div>
+
+              {/* カテゴリフィルタ */}
+              <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                {(['all', 'question', 'chat', 'notice'] as const).map(c => (
+                  <button key={c} onClick={() => setSnsCat(c)}
+                    style={{ padding: '5px 12px', borderRadius: 16, fontSize: 11, cursor: 'pointer', border: 'none', background: snsCat === c ? '#3a7d44' : '#edf7e8', color: snsCat === c ? '#fff' : '#3a7d44' }}>
+                    {c === 'all' ? t.catAll : c === 'question' ? t.catQuestion : c === 'chat' ? t.catChat : t.catNotice}
+                  </button>
+                ))}
+              </div>
+
+              {/* 投稿リスト */}
+              {posts.filter(p => snsCat === 'all' || p.category === snsCat).length === 0 && (
+                <div style={{ ...textMuted, fontSize: 12, textAlign: 'center', padding: '24px 0' }}>{t.snsEmpty}</div>
+              )}
+              {posts.filter(p => snsCat === 'all' || p.category === snsCat).map(p => {
+                const catLabel = p.category === 'question' ? t.catQuestion : p.category === 'chat' ? t.catChat : t.catNotice
+                const isNotice = p.category === 'notice'
+                return (
+                  <div key={p.id} style={{ ...W, border: isNotice ? '1px solid #f0c040' : borderGreen, borderRadius: 16, padding: '12px 14px', marginBottom: 10, background: isNotice ? '#fffdf5' : '#fff' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                      <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#edf7e8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: p.avatar ? 16 : 10, ...textGreen, flexShrink: 0 }}>{p.avatar || (p.username ?? 'U').slice(0, 2).toUpperCase()}</div>
+                      <div style={{ ...textPrimary, fontSize: 13, fontWeight: 500 }}>{p.username ?? t.anon}</div>
+                      <div style={{ ...pill, fontSize: 9 }}>{catLabel}</div>
+                      <div style={{ ...textMuted, fontSize: 10, marginLeft: 'auto' }}>{timeAgo(p.created_at, lang)}</div>
+                    </div>
+                    <div style={{ ...textPrimary, fontSize: 13, lineHeight: 1.7, whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginBottom: 8 }}>{p.body}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <button onClick={() => { if (openPostId === p.id) { setOpenPostId(null) } else { setOpenPostId(p.id); setReplyBody(''); loadReplies(p.id) } }}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', ...textGreen, fontSize: 12, padding: 0 }}>
+                        {t.snsReplies(p.reply_count)} {openPostId === p.id ? '▲' : '▼'}
+                      </button>
+                      {p.user_id !== user.id && (
+                        <button onClick={() => handleReport('post', p.id)} aria-label="report"
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, padding: 0, opacity: 0.6 }}>{t.snsReport}</button>
+                      )}
+                      {isAdmin && (
+                        <button onClick={() => handleModerate('post', p.id)}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#c0392b', fontSize: 11, padding: 0, marginLeft: 'auto' }}>{t.snsHide}</button>
+                      )}
+                    </div>
+
+                    {/* 返信スレッド */}
+                    {openPostId === p.id && (
+                      <div style={{ marginTop: 10, borderTop: '0.5px solid #e8f4e0', paddingTop: 10 }}>
+                        {(replies[p.id] ?? []).map(r => (
+                          <div key={r.id} style={{ display: 'flex', gap: 8, padding: '6px 0 6px 12px', borderLeft: '2px solid #dcebcb', marginBottom: 4 }}>
+                            <div style={{ width: 22, height: 22, borderRadius: '50%', background: '#edf7e8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: r.avatar ? 12 : 8, ...textGreen, flexShrink: 0 }}>{r.avatar || (r.username ?? 'U').slice(0, 2).toUpperCase()}</div>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <span style={{ ...textPrimary, fontSize: 11, fontWeight: 500 }}>{r.username ?? t.anon}</span>
+                                <span style={{ ...textMuted, fontSize: 9 }}>{timeAgo(r.created_at, lang)}</span>
+                                {r.user_id !== user.id && (
+                                  <button onClick={() => handleReport('reply', r.id, p.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 10, padding: 0, opacity: 0.5 }}>{t.snsReport}</button>
+                                )}
+                                {isAdmin && (
+                                  <button onClick={() => handleModerate('reply', r.id, p.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#c0392b', fontSize: 9, padding: 0 }}>{t.snsHide}</button>
+                                )}
+                              </div>
+                              <div style={{ ...textPrimary, fontSize: 12, lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{r.body}</div>
+                            </div>
+                          </div>
+                        ))}
+                        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                          <input type="text" maxLength={300} placeholder={t.snsReplyPh} value={replyBody} onChange={e => setReplyBody(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleCreateReply(p.id)}
+                            style={{ flex: 1, padding: '9px 12px', borderRadius: 10, border: '0.5px solid #c8e8bc', background: '#f7fbf4', color: '#2d4a2d', fontSize: 13, outline: 'none', minWidth: 0 }} />
+                          <button onClick={() => handleCreateReply(p.id)} disabled={posting || !replyBody.trim()}
+                            style={{ padding: '0 16px', borderRadius: 10, background: (posting || !replyBody.trim()) ? '#c8e8bc' : '#3a7d44', color: '#fff', fontSize: 12, fontWeight: 500, border: 'none', cursor: (posting || !replyBody.trim()) ? 'default' : 'pointer', whiteSpace: 'nowrap' }}>
+                            {t.snsReply}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </>)}
           </div>
         )
       })()}
