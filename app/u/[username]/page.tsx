@@ -1,6 +1,7 @@
 'use client'
 import { use, useEffect, useState } from 'react'
 import { createClient } from '@supabase/supabase-js'
+import { Art } from '../../art'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -108,7 +109,7 @@ export default function PublicProfile({ params }: { params: Promise<{ username: 
                 <div style={{ perspective: 700, paddingTop: 44, paddingBottom: 10 }}>
                   <div style={{ transform: 'rotateX(52deg)', transformStyle: 'preserve-3d', transformOrigin: 'center bottom', margin: '0 12px', borderRadius: 14, background: `linear-gradient(180deg, ${gs.bg[0]}, ${gs.bg[1]})`, boxShadow: 'inset 0 0 22px rgba(58,125,68,0.28), 0 14px 20px rgba(45,74,45,0.22)', padding: 8 }}>
                     {gs.deco.map((d, i) => [0, 1, 2].map(j => (
-                      <div key={`${i}-${j}`} style={{ position: 'absolute', left: `${(i * 29 + j * 37 + 6) % 92}%`, top: `${(i * 41 + j * 27 + 15) % 80}%`, fontSize: 11, opacity: 0.55, pointerEvents: 'none', transform: 'rotateX(-52deg)', transformOrigin: 'center bottom', animation: `sway ${3.5 + ((i + j) % 3)}s ease-in-out infinite` }}>{d}</div>
+                      <div key={`${i}-${j}`} style={{ position: 'absolute', left: `${(i * 29 + j * 37 + 6) % 92}%`, top: `${(i * 41 + j * 27 + 15) % 80}%`, opacity: 0.6, pointerEvents: 'none', transform: 'rotateX(-52deg)', transformOrigin: 'center bottom', animation: `sway ${3.5 + ((i + j) % 3)}s ease-in-out infinite` }}><Art k={d} size={13} /></div>
                     )))}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5, position: 'relative' }}>
                       {g.map((item, i) => (
@@ -116,7 +117,7 @@ export default function PublicProfile({ params }: { params: Promise<{ username: 
                           {item && (
                             <>
                               <div style={{ position: 'absolute', left: '50%', top: '52%', width: '68%', height: '38%', transform: 'translateX(-50%)', background: 'radial-gradient(ellipse at center, rgba(25,55,25,0.30), transparent 68%)', borderRadius: '50%' }} />
-                              <div style={{ position: 'absolute', left: 0, right: 0, bottom: '24%', textAlign: 'center', fontSize: 22, transform: 'rotateX(-52deg)', transformOrigin: 'center bottom', textShadow: '0 3px 4px rgba(0,0,0,0.18)', animation: SWAY_ITEMS.has(item) ? `sway ${3.6 + (i % 3) * 0.7}s ease-in-out infinite` : 'none' }}>{item}</div>
+                              <div style={{ position: 'absolute', left: 0, right: 0, bottom: '24%', textAlign: 'center', transform: 'rotateX(-52deg)', transformOrigin: 'center bottom', filter: 'drop-shadow(0 3px 3px rgba(0,0,0,0.2))', animation: SWAY_ITEMS.has(item) ? `sway ${3.6 + (i % 3) * 0.7}s ease-in-out infinite` : 'none' }}><Art k={item} size={24} /></div>
                             </>
                           )}
                         </div>

@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
+import { Art } from './art'
 import { createClient } from '@supabase/supabase-js'
 import type { User } from '@supabase/supabase-js'
 
@@ -1481,8 +1482,8 @@ export default function Home() {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                 {[...ARIGATOU_STAMPS, ...unlockedStamps].map(s => (
                   <button key={s} type="button" onClick={() => setArigatouMessage(m => (m + s).slice(0, 50))}
-                    style={{ width: 34, height: 34, borderRadius: '50%', fontSize: 17, cursor: 'pointer', background: unlockedStamps.includes(s) ? '#fdf6e0' : '#f7fbf4', border: unlockedStamps.includes(s) ? '1px solid #f0c040' : '0.5px solid #c8e8bc', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {s}
+                    style={{ width: 34, height: 34, borderRadius: '50%', cursor: 'pointer', background: unlockedStamps.includes(s) ? '#fdf6e0' : '#f7fbf4', border: unlockedStamps.includes(s) ? '1px solid #f0c040' : '0.5px solid #c8e8bc', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>
+                    <Art k={s} size={19} />
                   </button>
                 ))}
               </div>
@@ -1774,8 +1775,8 @@ export default function Home() {
 
           {kujiResult && (
             <div style={{ marginTop: 16, ...W, border: kujiResult.kind === 'dai' ? '2px solid #f0c040' : kujiResult.kind === 'chu' ? '1px solid #b8dda8' : borderGreen, borderRadius: 20, padding: '24px 20px', textAlign: 'center' }}>
-              <div style={{ fontSize: 52, marginBottom: 8 }}>
-                {kujiResult.kind === 'dai' ? '🌟' : kujiResult.kind === 'chu' ? (kujiResult.stamp ?? '🌱') : '🍵'}
+              <div style={{ marginBottom: 8, filter: 'drop-shadow(0 3px 4px rgba(0,0,0,0.14))' }}>
+                <Art k={kujiResult.kind === 'dai' ? '🌟' : kujiResult.kind === 'chu' ? (kujiResult.stamp ?? '🌱') : '🍵'} size={56} />
               </div>
               <div style={{ fontSize: 18, fontWeight: 500, color: kujiResult.kind === 'dai' ? '#b8860b' : kujiResult.kind === 'chu' ? '#3a7d44' : '#8ab88a', marginBottom: 8 }}>
                 {kujiResult.kind === 'dai' ? t.bigWin : kujiResult.kind === 'chu' ? t.midWin : t.miss}
@@ -1822,7 +1823,9 @@ export default function Home() {
                 <div style={{ position: 'absolute', top: 24, left: -40, fontSize: 13, opacity: 0.5, animation: 'drift 52s linear infinite', animationDelay: '-25s', pointerEvents: 'none' }}>☁️</div>
                 {/* 根本の影 */}
                 <div style={{ position: 'absolute', bottom: 14, left: '50%', transform: 'translateX(-50%)', width: '52%', height: 16, background: 'radial-gradient(ellipse at center, rgba(25,55,25,0.28), transparent 68%)', borderRadius: '50%', pointerEvents: 'none' }} />
-                <div style={{ fontSize: 56 + stageIdx * 14, lineHeight: 1.2, transition: 'font-size 0.5s', position: 'relative', transformOrigin: 'center bottom', animation: 'swayFlat 5s ease-in-out infinite', textShadow: '0 5px 8px rgba(0,0,0,0.14)' }}>{stage.emoji}</div>
+                <div style={{ position: 'relative', transformOrigin: 'center bottom', animation: 'swayFlat 5s ease-in-out infinite', filter: 'drop-shadow(0 5px 6px rgba(0,0,0,0.16))' }}>
+                  <Art k={stage.emoji} size={64 + stageIdx * 15} />
+                </div>
               </div>
               <div style={pill}>{lang === 'ja' ? stage.ja : stage.en}</div>
               <div style={{ color: '#2d6636', fontSize: 22, fontWeight: 600, fontFamily: 'monospace', marginTop: 14 }}>💚 {treeTotal}</div>
@@ -1834,7 +1837,7 @@ export default function Home() {
               <div style={{ ...textGreen, fontSize: 12, fontWeight: 500, marginTop: 8 }}>
                 {next ? t.treeNext(next.min - treeTotal, lang === 'ja' ? next.ja : next.en) : t.treeMax}
               </div>
-              {next && <div style={{ fontSize: 22, marginTop: 4 }}>{next.emoji}</div>}
+              {next && <div style={{ marginTop: 4 }}><Art k={next.emoji} size={26} /></div>}
               <div style={{ ...textMuted, fontSize: 11, marginTop: 14 }}>{t.treeYours(arigatouCount)}</div>
               <button onClick={() => setTab('arigatou')}
                 style={{ marginTop: 16, padding: '12px 28px', borderRadius: 30, background: '#3a7d44', color: '#fff', fontWeight: 500, fontSize: 13, border: 'none', cursor: 'pointer' }}>
@@ -1845,7 +1848,7 @@ export default function Home() {
             <div style={{ ...W, border: borderGreen, borderRadius: 16, padding: '14px 16px', marginTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
               {TREE_STAGES.map((s, i) => (
                 <div key={i} style={{ textAlign: 'center', opacity: i <= stageIdx ? 1 : 0.3 }}>
-                  <div style={{ fontSize: 16 + i * 2 }}>{s.emoji}</div>
+                  <div><Art k={s.emoji} size={18 + i * 2} /></div>
                   <div style={{ ...textMuted, fontSize: 8, marginTop: 2 }}>{s.min}</div>
                 </div>
               ))}
@@ -1878,7 +1881,7 @@ export default function Home() {
                       <div style={{ transform: 'rotateX(52deg)', transformStyle: 'preserve-3d', transformOrigin: 'center bottom', margin: '0 16px', borderRadius: 16, background: `linear-gradient(180deg, ${gs.bg[0]}, ${gs.bg[1]})`, boxShadow: 'inset 0 0 26px rgba(58,125,68,0.28), 0 16px 24px rgba(45,74,45,0.22)', padding: 10 }}>
                         {/* 背景の自動デコ（地面に生えて立つ・ゆれる） */}
                         {gs.deco.map((d, i) => [0, 1, 2].map(j => (
-                          <div key={`${i}-${j}`} style={{ position: 'absolute', left: `${(i * 29 + j * 37 + 6) % 92}%`, top: `${(i * 41 + j * 27 + 15) % 80}%`, fontSize: 12, opacity: 0.55, pointerEvents: 'none', transform: 'rotateX(-52deg)', transformOrigin: 'center bottom', animation: `sway ${3.5 + ((i + j) % 3)}s ease-in-out infinite` }}>{d}</div>
+                          <div key={`${i}-${j}`} style={{ position: 'absolute', left: `${(i * 29 + j * 37 + 6) % 92}%`, top: `${(i * 41 + j * 27 + 15) % 80}%`, opacity: 0.6, pointerEvents: 'none', transform: 'rotateX(-52deg)', transformOrigin: 'center bottom', animation: `sway ${3.5 + ((i + j) % 3)}s ease-in-out infinite` }}><Art k={d} size={14} /></div>
                         )))}
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, position: 'relative' }}>
                           {garden.map((item, i) => (
@@ -1889,7 +1892,7 @@ export default function Home() {
                                   {/* 足元の影（地面に落ちる） */}
                                   <div style={{ position: 'absolute', left: '50%', top: '52%', width: '68%', height: '38%', transform: 'translateX(-50%)', background: 'radial-gradient(ellipse at center, rgba(25,55,25,0.30), transparent 68%)', borderRadius: '50%', pointerEvents: 'none' }} />
                                   {/* 立っているアイテム（billboard・植物はゆれる） */}
-                                  <div style={{ position: 'absolute', left: 0, right: 0, bottom: '24%', textAlign: 'center', fontSize: 27, transform: 'rotateX(-52deg)', transformOrigin: 'center bottom', textShadow: '0 3px 4px rgba(0,0,0,0.18)', pointerEvents: 'none', animation: SWAY_ITEMS.has(item) ? `sway ${3.6 + (i % 3) * 0.7}s ease-in-out infinite` : 'none' }}>{item}</div>
+                                  <div style={{ position: 'absolute', left: 0, right: 0, bottom: '24%', textAlign: 'center', transform: 'rotateX(-52deg)', transformOrigin: 'center bottom', filter: 'drop-shadow(0 3px 3px rgba(0,0,0,0.2))', pointerEvents: 'none', animation: SWAY_ITEMS.has(item) ? `sway ${3.6 + (i % 3) * 0.7}s ease-in-out infinite` : 'none' }}><Art k={item} size={30} /></div>
                                 </>
                               )}
                             </div>
@@ -1940,7 +1943,7 @@ export default function Home() {
                               <div key={p.emoji} title={p.cond}
                                 onClick={() => { if (p.ok) setGarden(g => g.map((v, idx) => idx === selectedSlot ? p.emoji : v)) }}
                                 style={{ aspectRatio: '1', borderRadius: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: p.ok ? '#f7fbf4' : '#eef0ee', border: p.ok ? '0.5px solid #c8e8bc' : '0.5px solid #e0e4e0', cursor: p.ok ? 'pointer' : 'default', position: 'relative' }}>
-                                <div style={{ fontSize: 20, filter: p.ok ? 'none' : 'grayscale(1) opacity(0.3)' }}>{p.emoji}</div>
+                                <div style={{ filter: p.ok ? 'none' : 'grayscale(1) opacity(0.3)' }}><Art k={p.emoji} size={22} /></div>
                                 {!p.ok && <div style={{ position: 'absolute', top: 2, right: 3, fontSize: 8 }}>🔒</div>}
                               </div>
                             ))}
@@ -2000,7 +2003,7 @@ export default function Home() {
               {castState === 'bite' && (<div style={{ textAlign: 'center', animation: 'pulse 0.5s infinite' }}><div style={{ fontSize: 60 }}>❗️</div><div style={{ color: '#2f80c8', fontSize: 15, fontWeight: 700, marginTop: 4 }}>{t.fishNow}</div></div>)}
               {castState === 'result' && lastCatch && (
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: 72 }}>{lastCatch.emoji}</div>
+                  <div style={{ filter: 'drop-shadow(0 4px 5px rgba(0,0,0,0.18))' }}><Art k={lastCatch.emoji} size={76} /></div>
                   <div style={{ color: RANK_LABEL[lastCatch.rank].color, fontSize: 13, fontWeight: 700, marginTop: 4 }}>
                     {lang === 'ja' ? RANK_LABEL[lastCatch.rank].ja : RANK_LABEL[lastCatch.rank].en}
                     {lastCatch.score > 0 ? ` ・ +${lastCatch.score}` : ''}
@@ -2027,7 +2030,7 @@ export default function Home() {
                   return (
                     <div key={f.emoji} title={lang === 'ja' ? f.name.ja : f.name.en}
                       style={{ aspectRatio: '1', borderRadius: 10, background: n > 0 ? '#f7fbf4' : '#eef2ee', border: n > 0 ? `1px solid ${RANK_LABEL[f.rank].color}55` : '0.5px solid #e0e8e0', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-                      <div style={{ fontSize: 22, filter: n > 0 ? 'none' : 'grayscale(1) opacity(0.25)' }}>{n > 0 ? f.emoji : '❔'}</div>
+                      <div>{n > 0 ? <Art k={f.emoji} size={26} /> : <span style={{ fontSize: 20, filter: 'grayscale(1) opacity(0.3)' }}>❔</span>}</div>
                       {n > 1 && <div style={{ position: 'absolute', bottom: 2, right: 4, fontSize: 9, color: '#8ab88a', fontWeight: 600 }}>×{n}</div>}
                     </div>
                   )
